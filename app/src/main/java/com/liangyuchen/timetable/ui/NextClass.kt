@@ -140,7 +140,7 @@ fun NextClassBanner(
             .fillMaxWidth()
             .height(NEXT_BANNER_HEIGHT)
             .background(accent.copy(alpha = 0.10f))
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

@@ -40,10 +40,10 @@ fun ImportProgressDialog() {
     AlertDialog(
         onDismissRequest = {},
         confirmButton = {},
-        title = { Text("正在解析课表…", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("正在解析课表…", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
-                Text("首次解析包含全部课程与周次，请稍候。", fontSize = 12.sp)
+                Text("首次解析包含全部课程与周次", fontSize = 12.sp)
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(modifier = Modifier.size(28.dp))
@@ -59,7 +59,7 @@ fun ImportErrorDialog(message: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { Button(onClick = onDismiss) { Text("知道了") } },
-        title = { Text("导入失败", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("导入失败", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
         text = { Text(message, fontSize = 13.sp) },
     )
 }
@@ -80,7 +80,7 @@ fun ImportPreviewDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text("解析到 ${parsed.courses.size} 门课", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("解析到 ${parsed.courses.size} 门课", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = buildString {
                         append("${parsed.sourcePages} 页")
@@ -191,7 +191,7 @@ fun SchoolPickerDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text("选择学校", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("选择学校", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "请导入从教务系统下载的文件",
                     fontSize = 11.sp,
@@ -215,11 +215,11 @@ fun SchoolPickerDialog(
                         },
                         shape = MaterialTheme.shapes.small,
                     ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
+                        Column(modifier = Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     school.displayName,
-                                    fontSize = 14.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f),
                                 )

@@ -107,7 +107,7 @@ fun FriendsDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("同学", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("同学", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 Text(
                     "%02d:%02d".format(now.hour, now.minute),
@@ -239,7 +239,7 @@ private fun PersonRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     name,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -277,7 +277,7 @@ private fun PersonRow(
             modifier = Modifier
                 .clip(MaterialTheme.shapes.small)
                 .background(mine.copy(alpha = if (inClass) 0.16f else 0.08f))
-                .padding(horizontal = 9.dp, vertical = 4.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }
@@ -349,7 +349,7 @@ private fun SchoolSelector(current: School, onSelect: (School) -> Unit) {
                 MaterialTheme.shapes.medium,
             )
             .clickable { showPicker = true }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 16.dp),
     ) {
         Text(
             "学校",
@@ -360,13 +360,13 @@ private fun SchoolSelector(current: School, onSelect: (School) -> Unit) {
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 current.displayName,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 current.sourceKind.label,
-                fontSize = 9.sp,
+                fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -382,7 +382,7 @@ private fun SchoolSelector(current: School, onSelect: (School) -> Unit) {
     if (showPicker) {
         AlertDialog(
             onDismissRequest = { showPicker = false },
-            title = { Text("选择学校", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+            title = { Text("选择学校", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
             text = {
                 Column {
                     School.entries.forEachIndexed { index, s ->
@@ -408,11 +408,11 @@ private fun SchoolSelector(current: School, onSelect: (School) -> Unit) {
                                     onSelect(s)
                                     showPicker = false
                                 }
-                                .padding(horizontal = 10.dp, vertical = 13.dp),
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
                         ) {
                             Text(
                                 s.displayName,
-                                fontSize = 14.sp,
+                                fontSize = 15.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.primary
@@ -507,7 +507,7 @@ private fun AddFriendDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("添加同学", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("添加同学", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier
@@ -567,7 +567,7 @@ private fun MeEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("编辑我", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("编辑我", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -641,7 +641,7 @@ private fun FriendEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("编辑同学", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("编辑同学", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier

@@ -638,7 +638,7 @@ private fun WeekIndicator(
         Text(
             text = if (compact) "第${week}周" else "第 $week 周",
             fontSize = if (compact) 13.sp else 14.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             color = if (isCurrentWeek) {
                 MaterialTheme.colorScheme.onSurface
@@ -696,9 +696,9 @@ private fun DayList(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "今天没有课 🎉",
+                    text = "今天没有课",
                     modifier = Modifier.padding(20.dp),
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                 )
             }
         }
@@ -720,8 +720,8 @@ private fun DayList(
                     ) {
                         Text(
                             text = "${course.periodFrom}-${course.periodTo}",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = accent,
                         )
                         Text(
@@ -773,7 +773,7 @@ private fun CourseDetailDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text(course.name, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(course.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = listOfNotNull(
                         course.kind.takeIf { it.isNotEmpty() },
@@ -834,7 +834,7 @@ private fun CourseDetailDialog(
                             Text(
                                 text = w.toString(),
                                 fontSize = 11.sp,
-                                fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -886,7 +886,7 @@ private fun CalendarPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("选择要写入的日历", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("选择要写入的日历", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -920,13 +920,13 @@ private fun CalendarPickerDialog(
                         shape = MaterialTheme.shapes.small,
                     ) {
                         Row(
-                            modifier = Modifier.padding(10.dp),
+                            modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = account.label,
-                                    fontSize = 14.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 val notes = buildList {
@@ -1034,7 +1034,7 @@ private fun SettingsDialog(
                         Text(
                             "第 $index 节 · " + if (isStart) "上课时间" else "下课时间",
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     },
                     text = { TimePicker(state = timeState) },
@@ -1074,7 +1074,7 @@ private fun SettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("设置", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("设置", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier
@@ -1095,7 +1095,7 @@ private fun SettingsDialog(
                         Text("开学第一周（周一）", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
                         OutlinedButton(onClick = { showDatePicker = true }) {
-                            Text(data.termStartDate, fontSize = 14.sp)
+                            Text(data.termStartDate, fontSize = 15.sp)
                         }
                         Spacer(Modifier.height(14.dp))
                         Row(
@@ -1316,8 +1316,8 @@ private fun EmptyScheduleGuide(onImport: () -> Unit, modifier: Modifier = Modifi
         Spacer(Modifier.height(14.dp))
         Text(
             text = "还没有课表",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.height(8.dp))
         Text(

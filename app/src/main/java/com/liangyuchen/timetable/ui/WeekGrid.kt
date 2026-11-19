@@ -460,7 +460,7 @@ private fun DayHeaderRow(
                     text = date.dayOfMonth.toString(),
                     fontSize = dateSize,
                     lineHeight = dateSize * 1.02f,
-                    fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
+                    fontWeight = if (isToday || isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = fg,
                     maxLines = 1,
                 )
