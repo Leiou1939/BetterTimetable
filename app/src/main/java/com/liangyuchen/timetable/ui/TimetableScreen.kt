@@ -220,7 +220,7 @@ fun TimetableScreen(
                         append(" → 「").append(account.name).append("」")
                         if (r.errors > 0) append("；失败 ").append(r.errors).append(" 条")
                         if (r.inserted > 0 && r.reminders == 0) {
-                            append("。⚠️ 该日历不允许自定义提醒，已改为日历默认提醒")
+                            append("。该日历不允许自定义提醒，已改为默认提醒")
                         }
                         if (r.firstDate != null) append("\n范围：").append(r.firstDate)
                             .append(" ~ ").append(r.lastDate)
