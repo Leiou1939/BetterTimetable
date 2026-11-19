@@ -1,5 +1,7 @@
 package com.liangyuchen.timetable.ui
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -132,22 +134,24 @@ fun NextClassBanner(
     val next = remember(today, tick) { nearestClass(data, today, now) }
 
     val inProgress = next != null && next.date == today && now >= next.start && now < next.end
-    val accent = next?.let { colorFor(it.course.colorKey) }
-        ?: MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = MaterialTheme.colorScheme.primary
+    val idle = MaterialTheme.colorScheme.outline
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(NEXT_BANNER_HEIGHT)
-            .background(accent.copy(alpha = 0.10f))
-            .padding(horizontal = 10.dp),
+            // 提醒条属于 chrome：中性底，不给它上课程色
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // 状态点：上课中亮，空闲暗
         Box(
             Modifier
-                .width(4.dp)
-                .fillMaxHeight()
-                .background(accent),
+                .size(6.dp)
+                .clip(MaterialTheme.shapes.extraSmall)
+                .background(if (inProgress) accent else idle),
         )
         Spacer(Modifier.width(8.dp))
         if (next == null) {

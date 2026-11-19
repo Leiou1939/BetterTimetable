@@ -1310,23 +1310,23 @@ private fun EmptyScheduleGuide(onImport: () -> Unit, modifier: Modifier = Modifi
         Icon(
             Icons.Filled.CalendarMonth,
             contentDescription = null,
-            modifier = Modifier.size(56.dp),
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.outline,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         Text(
             text = "还没有课表",
-            fontSize = 18.sp,
+            fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "导入你的课表文件，之后会自动同步到手机日历并在到点提醒。",
+            text = "导入教务系统导出的文件，课程会按周排进这张表",
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         Button(onClick = onImport) {
             Icon(Icons.Filled.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -1438,7 +1438,7 @@ private fun SettingsTabs(selected: SettingsSection, onSelect: (SettingsSection) 
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 Spacer(Modifier.height(4.dp))

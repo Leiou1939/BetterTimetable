@@ -464,6 +464,8 @@ private fun DayHeaderRow(
                 )
                 Text(
                     text = date.dayOfMonth.toString(),
+                    // 等宽数字：翻周时这一列不会左右抖
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                     fontSize = dateSize,
                     lineHeight = dateSize * 1.02f,
                     fontWeight = if (isToday || isSelected) FontWeight.SemiBold else FontWeight.Normal,
@@ -473,7 +475,9 @@ private fun DayHeaderRow(
                 // 当天的课程门数（一门跨两节的课算一门）
                 Text(
                     text = if (count == 0) " " else "$count 节",
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                     fontSize = countSize,
+                    lineHeight = countSize * 1.05f,
                     color = fg.copy(alpha = 0.75f),
                     maxLines = 1,
                 )
@@ -482,7 +486,7 @@ private fun DayHeaderRow(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .height(4.dp)
+                            .height(2.dp)
                             .background(MaterialTheme.colorScheme.primary),
                     )
                 }
