@@ -1,7 +1,5 @@
 package com.liangyuchen.timetable.ui
 
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -134,26 +132,24 @@ fun NextClassBanner(
     val next = remember(today, tick) { nearestClass(data, today, now) }
 
     val inProgress = next != null && next.date == today && now >= next.start && now < next.end
-    val accent = MaterialTheme.colorScheme.primary
-    val idle = MaterialTheme.colorScheme.outline
+    val accent = next?.let { colorFor(it.course.colorKey) }
+        ?: MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(NEXT_BANNER_HEIGHT)
-            // 提醒条属于 chrome：中性底，不给它上课程色
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-            .padding(horizontal = 12.dp),
+            .background(accent.copy(alpha = 0.10f))
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 状态点：上课中亮，空闲暗
         Box(
             Modifier
-                .size(6.dp)
-                .clip(MaterialTheme.shapes.extraSmall)
-                .background(if (inProgress) accent else idle),
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(accent),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(6.dp))
         if (next == null) {
             Text(
                 text = "最近一周没有课了",
@@ -173,7 +169,7 @@ fun NextClassBanner(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
             text = next.course.name,
             fontSize = 12.sp,

@@ -101,16 +101,16 @@ class FriendStore(context: Context) {
     }
 }
 
-/** 头像配色：与课程色同一套降饱和色，够区分又不花。 */
+/** 头像配色：固定几档，够区分又不花。 */
 val AVATAR_PALETTE: List<Long> = listOf(
-    0xFF4A70C8, // 靛蓝
-    0xFF3D7D6E, // 松绿
-    0xFFB4763C, // 赭石
-    0xFF7A6AAE, // 紫灰
-    0xFFA75A75, // 藕红
-    0xFF3F7C92, // 灰青
-    0xFF6E8248, // 橄榄
-    0xFF9A6B4F, // 陶土
+    0xFF2C6BE4, // 蓝
+    0xFF0E8E7A, // 青绿
+    0xFFE07B39, // 橙
+    0xFF8B5CF6, // 紫
+    0xFFDB2777, // 玫红
+    0xFF0891B2, // 青
+    0xFF65A30D, // 橄榄
+    0xFFB45309, // 棕
 )
 
 /**

@@ -107,7 +107,7 @@ fun FriendsDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("同学", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("同学", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Text(
                     "%02d:%02d".format(now.hour, now.minute),
@@ -233,7 +233,7 @@ private fun PersonRow(
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         Avatar(name = name, bg = mine.copy(alpha = 0.16f), fg = mine)
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -245,7 +245,7 @@ private fun PersonRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (school != null) {
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(
                         school,
                         fontSize = 10.sp,
@@ -257,7 +257,7 @@ private fun PersonRow(
             }
             val detail = status?.detail.orEmpty()
             if (detail.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     detail,
                     fontSize = 11.sp,
@@ -370,7 +370,7 @@ private fun SchoolSelector(current: School, onSelect: (School) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(6.dp))
         Icon(
             Icons.Filled.ChevronRight,
             contentDescription = null,
@@ -382,7 +382,7 @@ private fun SchoolSelector(current: School, onSelect: (School) -> Unit) {
     if (showPicker) {
         AlertDialog(
             onDismissRequest = { showPicker = false },
-            title = { Text("选择学校", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+            title = { Text("选择学校", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     School.entries.forEachIndexed { index, s ->
@@ -507,7 +507,7 @@ private fun AddFriendDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("添加同学", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+        title = { Text("添加同学", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -533,7 +533,7 @@ private fun AddFriendDialog(
                 LabeledField("头像色") { ColorPicker(colorIndex) { colorIndex = it } }
                 LabeledField("学校 / 课表格式") { SchoolSelector(school) { school = it } }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
                 OutlinedButton(
                     onClick = { picker.launch(school.sourceKind.mimeTypes) },
                     enabled = !importing,
@@ -567,7 +567,7 @@ private fun MeEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("编辑我", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+        title = { Text("编辑我", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -641,7 +641,7 @@ private fun FriendEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("编辑同学", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+        title = { Text("编辑同学", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier
@@ -665,7 +665,7 @@ private fun FriendEditorDialog(
                 }
                 LabeledField("头像色") { ColorPicker(colorIndex) { colorIndex = it } }
                 LabeledField("学校 / 课表格式") { SchoolSelector(school) { school = it } }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 OutlinedButton(
                     onClick = { picker.launch(school.sourceKind.mimeTypes) },
                     enabled = !importing,
@@ -681,7 +681,7 @@ private fun FriendEditorDialog(
                     Spacer(Modifier.height(8.dp))
                     Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
                     Text("删除这位同学", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
                 }

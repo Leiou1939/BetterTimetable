@@ -104,12 +104,12 @@ fun FeedbackDialog(
     doneUrl?.let { url ->
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("反馈已提交", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
+            title = { Text("反馈已提交", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Text("已经创建 GitHub Issue", fontSize = 13.sp)
+                    Text("已经创建 GitHub Issue，感谢反馈！", fontSize = 13.sp)
                     if (url.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text(url, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                     }
                 }
@@ -123,7 +123,7 @@ fun FeedbackDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text("反馈问题", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("反馈问题", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (Feedback.canSubmitDirectly()) {
                         "提交后会直接创建 GitHub Issue"
