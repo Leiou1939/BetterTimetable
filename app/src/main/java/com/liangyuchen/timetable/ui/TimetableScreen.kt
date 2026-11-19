@@ -220,7 +220,7 @@ fun TimetableScreen(
                         append(" → 「").append(account.name).append("」")
                         if (r.errors > 0) append("；失败 ").append(r.errors).append(" 条")
                         if (r.inserted > 0 && r.reminders == 0) {
-                            append("。⚠️ 该日历不允许自定义提醒，已改为日历默认提醒")
+                            append("。该日历不允许自定义提醒，已改为默认提醒")
                         }
                         if (r.firstDate != null) append("\n范围：").append(r.firstDate)
                             .append(" ~ ").append(r.lastDate)
@@ -316,7 +316,7 @@ fun TimetableScreen(
                         modifier = Modifier
                             .padding(start = 4.dp, end = 6.dp)
                             .width(1.dp)
-                            .height(22.dp)
+                            .height(24.dp)
                             .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                     )
                     IconButton(onClick = {
@@ -634,11 +634,11 @@ private fun WeekIndicator(
                 modifier = Modifier.size(20.dp),
             )
         }
-        Spacer(Modifier.width(3.dp))
+        Spacer(Modifier.width(4.dp))
         Text(
             text = if (compact) "第${week}周" else "第 $week 周",
             fontSize = if (compact) 13.sp else 14.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             color = if (isCurrentWeek) {
                 MaterialTheme.colorScheme.onSurface
@@ -654,7 +654,7 @@ private fun WeekIndicator(
                 )
                 .padding(horizontal = if (compact) 3.dp else 6.dp, vertical = 2.dp),
         )
-        Spacer(Modifier.width(3.dp))
+        Spacer(Modifier.width(4.dp))
         IconButton(onClick = onNext, modifier = Modifier.size(chevron)) {
             Icon(
                 Icons.Filled.ChevronRight,
@@ -688,7 +688,7 @@ private fun DayList(
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         if (courses.isEmpty()) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -696,7 +696,7 @@ private fun DayList(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "今天没有课 🎉",
+                    text = "今天没有课",
                     modifier = Modifier.padding(20.dp),
                     fontSize = 14.sp,
                 )
@@ -721,7 +721,7 @@ private fun DayList(
                         Text(
                             text = "${course.periodFrom}-${course.periodTo}",
                             fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = accent,
                         )
                         Text(
@@ -773,7 +773,7 @@ private fun CourseDetailDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text(course.name, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(course.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = listOfNotNull(
                         course.kind.takeIf { it.isNotEmpty() },
@@ -806,21 +806,21 @@ private fun CourseDetailDialog(
                 if (course.teacher.isNotEmpty()) InfoLine("教师", course.teacher)
                 if (course.className.isNotEmpty()) InfoLine("教学班", course.className)
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = "周次分布",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     for (w in 1..data.totalWeeks) {
                         val on = weeks.contains(w)
                         Box(
                             modifier = Modifier
                                 .padding(end = 4.dp)
-                                .width(26.dp)
+                                .width(28.dp)
                                 .height(24.dp)
                                 .background(
                                     when {
@@ -834,7 +834,7 @@ private fun CourseDetailDialog(
                             Text(
                                 text = w.toString(),
                                 fontSize = 11.sp,
-                                fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -853,7 +853,7 @@ private fun CourseDetailDialog(
             Row {
                 TextButton(onClick = onShareIcs) {
                     Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(2.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text("导出")
                 }
                 TextButton(onClick = onDismiss) { Text("关闭") }
@@ -886,7 +886,7 @@ private fun CalendarPickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("选择要写入的日历", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("选择要写入的日历", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -897,7 +897,7 @@ private fun CalendarPickerDialog(
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 if (calendars.isEmpty()) {
                     Text(
                         text = "没有找到任何日历。请先打开一次 vivo 日历（或登录账号）让它建立本地日历，" +
@@ -1034,7 +1034,7 @@ private fun SettingsDialog(
                         Text(
                             "第 $index 节 · " + if (isStart) "上课时间" else "下课时间",
                             fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     },
                     text = { TimePicker(state = timeState) },
@@ -1074,7 +1074,7 @@ private fun SettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("设置", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("设置", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier
@@ -1087,17 +1087,17 @@ private fun SettingsDialog(
                 // 顶部分类：一排图标，点哪个就显示哪一类设置
                 var section by remember { mutableStateOf(SettingsSection.SCHEDULE) }
                 SettingsTabs(selected = section, onSelect = { section = it })
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
 
                 when (section) {
                     SettingsSection.SCHEDULE -> {
                         // 学期信息放在最上面：这两项决定了整个课表的时间轴
                         Text("开学第一周（周一）", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = { showDatePicker = true }) {
                             Text(data.termStartDate, fontSize = 14.sp)
                         }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(16.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth(),
@@ -1118,7 +1118,7 @@ private fun SettingsDialog(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(Icons.Filled.FileOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text("导入课表（替换当前课表）", fontSize = 13.sp)
                         }
                         Spacer(Modifier.height(8.dp))
@@ -1127,7 +1127,7 @@ private fun SettingsDialog(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(Icons.Filled.Today, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text("回到本周（当前第 $currentWeek 周）", fontSize = 13.sp)
                         }
                     }
@@ -1177,14 +1177,14 @@ private fun SettingsDialog(
                             Spacer(Modifier.weight(1f))
                             Switch(checked = sync.autoSync, onCheckedChange = onAutoSyncChange)
                         }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         OutlinedButton(
                             onClick = onSyncCalendar,
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !syncing,
                         ) {
                             Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(if (syncing) "正在同步…" else "同步到系统日历", fontSize = 13.sp)
                         }
                         TextButton(onClick = onClearCalendarEvents) {
@@ -1195,19 +1195,19 @@ private fun SettingsDialog(
                     SettingsSection.ABOUT -> {
                         OutlinedButton(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text("检查更新", fontSize = 13.sp)
                         }
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = onOpenRepo, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Filled.Code, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text("GitHub 仓库", fontSize = 13.sp)
                         }
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(onClick = onOpenFeedback, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Filled.BugReport, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text("反馈问题", fontSize = 13.sp)
                         }
                     }
@@ -1313,11 +1313,11 @@ private fun EmptyScheduleGuide(onImport: () -> Unit, modifier: Modifier = Modifi
             modifier = Modifier.size(56.dp),
             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Text(
             text = "还没有课表",
             fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.height(8.dp))
         Text(

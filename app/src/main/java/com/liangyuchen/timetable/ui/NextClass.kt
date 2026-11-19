@@ -145,11 +145,11 @@ fun NextClassBanner(
     ) {
         Box(
             Modifier
-                .width(3.dp)
+                .width(4.dp)
                 .fillMaxHeight()
                 .background(accent),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         if (next == null) {
             Text(
                 text = "最近一周没有课了",
@@ -169,7 +169,7 @@ fun NextClassBanner(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = next.course.name,
             fontSize = 12.sp,

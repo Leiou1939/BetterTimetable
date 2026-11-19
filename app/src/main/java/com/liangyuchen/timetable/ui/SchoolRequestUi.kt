@@ -123,12 +123,12 @@ fun SchoolRequestDialog(
     doneUrl?.let { url ->
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("已提交", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+            title = { Text("已提交", fontSize = 16.sp, fontWeight = FontWeight.SemiBold) },
             text = {
                 Column {
-                    Text("已经创建 Issue，谢谢！我们会尽快适配这所学校。", fontSize = 13.sp)
+                    Text("已经创建 Issue，我们会尽快适配这所学校", fontSize = 13.sp)
                     if (url.isNotEmpty()) {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(url, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                     }
                 }
@@ -141,7 +141,7 @@ fun SchoolRequestDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("没有你的学校？", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("没有你的学校？", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         },
         text = {
             Column(
@@ -155,7 +155,7 @@ fun SchoolRequestDialog(
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
@@ -185,9 +185,9 @@ fun SchoolRequestDialog(
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "⚠️ 文件上传请注意保护个人隐私",
+                    text = "文件上传请注意保护个人隐私",
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.error,
                 )

@@ -87,18 +87,23 @@ private val TIME_COL_MIN = 26.dp
 private val TIME_COL_MAX = 40.dp
 private val DAY_COL_MIN = 34.dp
 
-/** 每门课一个稳定配色（同名课程同色）。 */
+/**
+ * 每门课一个稳定配色（同一门课永远同色）。
+ *
+ * 全部压到中低饱和：它们只出现在课程块左边那条 3dp 细条上，
+ * 用途是「认课」，不是在课表上放烟花。
+ */
 private val COURSE_COLORS = listOf(
-    Color(0xFF2C6BE4),
-    Color(0xFF0E8E7A),
-    Color(0xFFE07B39),
-    Color(0xFF8B5CF6),
-    Color(0xFFDB2777),
-    Color(0xFF0891B2),
-    Color(0xFF65A30D),
-    Color(0xFFB45309),
-    Color(0xFF7C3AED),
-    Color(0xFFDC2626),
+    Color(0xFF4A70C8), // 靛蓝
+    Color(0xFF3D7D6E), // 松绿
+    Color(0xFFB4763C), // 赭石
+    Color(0xFF7A6AAE), // 紫灰
+    Color(0xFFA75A75), // 藕红
+    Color(0xFF3F7C92), // 灰青
+    Color(0xFF6E8248), // 橄榄
+    Color(0xFF9A6B4F), // 陶土
+    Color(0xFF5F6EA8), // 蓝紫
+    Color(0xFFA4553F), // 砖红
 )
 
 fun colorFor(key: String): Color {
@@ -359,7 +364,8 @@ fun WeekGrid(
  */
 @Composable
 private fun NowLine(dayIndex: Int, top: Dp, dayCol: Dp) {
-    val color = MaterialTheme.colorScheme.error
+    // 「现在」用强调色，红色留给真正的错误
+    val color = MaterialTheme.colorScheme.primary
 
     Canvas(
         modifier = Modifier
@@ -428,15 +434,15 @@ private fun DayHeaderRow(
             val date = monday.plusDays(day.toLong())
             val isToday = date == today
             val isSelected = day == selectedDay
+            // 选中 = 底部一条强调色 + 强调色文字；不再整块铺色
             val bg = when {
-                isSelected -> MaterialTheme.colorScheme.primary
-                isToday -> MaterialTheme.colorScheme.primaryContainer
+                isToday -> MaterialTheme.colorScheme.surfaceVariant
                 else -> MaterialTheme.colorScheme.surface
             }
             val fg = when {
-                isSelected -> MaterialTheme.colorScheme.onPrimary
-                isToday -> MaterialTheme.colorScheme.onPrimaryContainer
-                else -> MaterialTheme.colorScheme.onSurface
+                isSelected -> MaterialTheme.colorScheme.primary
+                isToday -> MaterialTheme.colorScheme.onSurface
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
             }
             val count = data.coursesOn(day, week).size
             Column(
@@ -460,7 +466,7 @@ private fun DayHeaderRow(
                     text = date.dayOfMonth.toString(),
                     fontSize = dateSize,
                     lineHeight = dateSize * 1.02f,
-                    fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
+                    fontWeight = if (isToday || isSelected) FontWeight.SemiBold else FontWeight.Normal,
                     color = fg,
                     maxLines = 1,
                 )
@@ -468,10 +474,18 @@ private fun DayHeaderRow(
                 Text(
                     text = if (count == 0) " " else "$count 节",
                     fontSize = countSize,
-                    lineHeight = countSize * 1.05f,
                     color = fg.copy(alpha = 0.75f),
                     maxLines = 1,
                 )
+                Spacer(Modifier.weight(1f))
+                if (isSelected) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
             }
         }
     }
@@ -500,11 +514,19 @@ private fun CourseBlock(
             .height(rowHeight * span - 2.dp)
             .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onClick),
-        color = accent.copy(alpha = 0.16f),
+        // 白板 + 发丝线：颜色只留在左边 3dp 色条上
+        color = MaterialTheme.colorScheme.surface,
         shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)) {
+        Row(modifier = Modifier.fillMaxHeight()) {
+            Box(
+                Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(accent),
+            )
+        Column(modifier = Modifier.padding(start = 5.dp, end = 3.dp, top = 3.dp, bottom = 3.dp)) {
             Text(
                 text = course.name,
                 fontSize = nameSize,
@@ -524,6 +546,7 @@ private fun CourseBlock(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
         }
     }
 }
