@@ -1,5 +1,9 @@
 package com.liangyuchen.timetable.ui
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.mutableFloatStateOf
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.core.tween
@@ -543,44 +547,56 @@ private fun CourseBlock(
     val maxNameLines = (usableHeight / 13.dp).toInt().coerceIn(2, 8)
     val maxRoomLines = ((usableHeight / 13.dp).toInt() / 3).coerceIn(1, 3)
 
-    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
-    val colPx = with(LocalDensity.current) { width.toPx() }
+    val density = LocalDensity.current
+    val rowPx = with(density) { rowHeight.toPx() }
+    val colPx = with(density) { width.toPx() }
     val scope = rememberCoroutineScope()
 
-    // 拖动中的实时偏移；松手后动画滑到吸附位置再提交
-    var dragX by remember(course.id) { mutableStateOf(0f) }
-    var dragY by remember(course.id) { mutableStateOf(0f) }
-    // 拉伸中的实时像素（相对整列的顶部）
-    var resizeFromPx by remember(course.id) { mutableStateOf<Float?>(null) }
-    var resizeToPx by remember(course.id) { mutableStateOf<Float?>(null) }
+    // 位置和尺寸只存像素，并在 layout / offset 的 lambda 里读取：
+    // 拖动时只触发「重新布局 + 重绘」，不会重组整棵子树，所以跟手。
+    val topPx = remember(course.id) { mutableFloatStateOf((course.periodFrom - 1) * rowPx) }
+    val bottomPx = remember(course.id) { mutableFloatStateOf(course.periodTo * rowPx) }
+    val offX = remember(course.id) { mutableFloatStateOf(0f) }
+    val offY = remember(course.id) { mutableFloatStateOf(0f) }
+    var busy by remember(course.id) { mutableStateOf(false) }
 
-    fun overlaps(day: Int, from: Int, to: Int, list: List<Course>): Boolean =
-        list.any { it.day == day && it.periodFrom <= to && it.periodTo >= from }
+    // 数据变了（提交之后）把像素对齐回来
+    LaunchedEffect(course.periodFrom, course.periodTo, rowPx) {
+        if (!busy) {
+            topPx.floatValue = (course.periodFrom - 1) * rowPx
+            bottomPx.floatValue = course.periodTo * rowPx
+            offX.floatValue = 0f
+            offY.floatValue = 0f
+        }
+    }
 
-    /** 松手：算出吸附后的目标，被占就弹回原位。 */
+    fun overlaps(day: Int, from: Int, to: Int): Boolean =
+        siblings.any { it.day == day && it.periodFrom <= to && it.periodTo >= from }
+
     fun settleMove() {
-        if (rowPx <= 0f || colPx <= 0f) return
-        val dRow = Math.round(dragY / rowPx)
-        val dCol = Math.round(dragX / colPx)
+        if (rowPx <= 0f || colPx <= 0f) {
+            busy = false
+            return
+        }
+        val dRow = Math.round(offY.floatValue / rowPx)
+        val dCol = Math.round(offX.floatValue / colPx)
         val newFrom = (course.periodFrom + dRow)
             .coerceIn(1, (periodCount - span + 1).coerceAtLeast(1))
         val newDay = (course.day + dCol).coerceIn(0, (dayCount - 1).coerceAtLeast(0))
-        val blocked = overlaps(newDay, newFrom, newFrom + span - 1, siblings)
-        val targetY = if (blocked) 0f else (newFrom - course.periodFrom) * rowPx
+        val blocked = overlaps(newDay, newFrom, newFrom + span - 1)
+
         val targetX = if (blocked) 0f else (newDay - course.day) * colPx
-        val startY = dragY
-        val startX = dragX
+        val targetY = if (blocked) 0f else (newFrom - course.periodFrom) * rowPx
+        val sX = offX.floatValue
+        val sY = offY.floatValue
         scope.launch {
-            animate(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = tween(170, easing = FastOutSlowInEasing),
-            ) { t, _ ->
-                dragY = startY + (targetY - startY) * t
-                dragX = startX + (targetX - startX) * t
+            animate(0f, 1f, animationSpec = tween(150, easing = FastOutSlowInEasing)) { t, _ ->
+                offX.floatValue = sX + (targetX - sX) * t
+                offY.floatValue = sY + (targetY - sY) * t
             }
-            dragY = 0f
-            dragX = 0f
+            offX.floatValue = 0f
+            offY.floatValue = 0f
+            busy = false
             if (!blocked) {
                 onChange(
                     course.copy(
@@ -594,35 +610,28 @@ private fun CourseBlock(
     }
 
     fun settleResize() {
-        if (rowPx <= 0f) return
-        val fromPx = resizeFromPx
-        val toPx = resizeToPx
-        if (fromPx == null && toPx == null) return
-
-        // 吸附到最近的一条横线
-        val newFrom = if (fromPx != null) {
-            (Math.round(fromPx / rowPx) + 1).coerceIn(1, course.periodTo)
-        } else {
-            course.periodFrom
+        if (rowPx <= 0f) {
+            busy = false
+            return
         }
-        val newTo = if (toPx != null) {
-            Math.round(toPx / rowPx).coerceIn(newFrom, periodCount)
-        } else {
-            course.periodTo
-        }
-        val blocked = overlaps(course.day, newFrom, newTo, siblings)
+        val snappedTop = Math.round(topPx.floatValue / rowPx) * rowPx
+        val snappedBottom = Math.round(bottomPx.floatValue / rowPx) * rowPx
+        var newFrom = (snappedTop / rowPx).toInt() + 1
+        var newTo = (snappedBottom / rowPx).toInt()
+        newFrom = newFrom.coerceIn(1, periodCount)
+        newTo = newTo.coerceIn(newFrom, periodCount)
+        val blocked = overlaps(course.day, newFrom, newTo)
 
-        val targetFrom = if (blocked) (course.periodFrom - 1) * rowPx else (newFrom - 1) * rowPx
-        val targetTo = if (blocked) course.periodTo * rowPx else newTo * rowPx
-        val startFrom = fromPx ?: targetFrom
-        val startTo = toPx ?: targetTo
+        val targetTop = if (blocked) (course.periodFrom - 1) * rowPx else (newFrom - 1) * rowPx
+        val targetBottom = if (blocked) course.periodTo * rowPx else newTo * rowPx
+        val sTop = topPx.floatValue
+        val sBottom = bottomPx.floatValue
         scope.launch {
-            animate(0f, 1f, animationSpec = tween(170, easing = FastOutSlowInEasing)) { t, _ ->
-                if (resizeFromPx != null) resizeFromPx = startFrom + (targetFrom - startFrom) * t
-                if (resizeToPx != null) resizeToPx = startTo + (targetTo - startTo) * t
+            animate(0f, 1f, animationSpec = tween(130, easing = FastOutSlowInEasing)) { t, _ ->
+                topPx.floatValue = sTop + (targetTop - sTop) * t
+                bottomPx.floatValue = sBottom + (targetBottom - sBottom) * t
             }
-            resizeFromPx = null
-            resizeToPx = null
+            busy = false
             if (!blocked) {
                 onChange(course.copy(periodFrom = newFrom, periodTo = newTo))
             }
@@ -639,47 +648,49 @@ private fun CourseBlock(
             .pointerInput(course.id, rowPx, colPx) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = {
-                        dragX = 0f
-                        dragY = 0f
+                        busy = true
+                        offX.floatValue = 0f
+                        offY.floatValue = 0f
                     },
                     onDragEnd = { settleMove() },
                     onDragCancel = {
-                        dragX = 0f
-                        dragY = 0f
+                        offX.floatValue = 0f
+                        offY.floatValue = 0f
+                        busy = false
                     },
                     onDrag = { change, amount ->
                         change.consume()
-                        dragX += amount.x
-                        dragY += amount.y
+                        offX.floatValue += amount.x
+                        offY.floatValue += amount.y
                     },
                 )
             }
     }
 
-    // 拉伸时的几何：跟手，不吸附，松手才吸附
-    val baseFromPx = (course.periodFrom - 1) * rowPx
-    val baseToPx = course.periodTo * rowPx
-    val liveFromPx = resizeFromPx ?: baseFromPx
-    val liveToPx = resizeToPx ?: baseToPx
-    val liveHeightPx = (liveToPx - liveFromPx).coerceAtLeast(rowPx * 0.6f)
-
     Surface(
         modifier = Modifier
-            .offset(
-                x = with(LocalDensity.current) { dragX.toDp() },
-                y = with(LocalDensity.current) {
-                    ((if (editMode) liveFromPx else baseFromPx) + dragY).toDp()
-                },
-            )
-            .padding(1.dp)
+            .offset {
+                IntOffset(
+                    offX.floatValue.roundToInt(),
+                    (topPx.floatValue + offY.floatValue).roundToInt(),
+                )
+            }
             .width(width - 1.dp)
-            .height(
-                if (editMode) {
-                    with(LocalDensity.current) { liveHeightPx.toDp() } - 2.dp
-                } else {
-                    rowHeight * span - 2.dp
-                },
-            )
+            .layout { measurable, constraints ->
+                val h = (bottomPx.floatValue - topPx.floatValue)
+                    .roundToInt()
+                    .coerceAtLeast((rowPx * 0.4f).roundToInt())
+                val placeable = measurable.measure(
+                    constraints.copy(
+                        minWidth = constraints.maxWidth,
+                        maxWidth = constraints.maxWidth,
+                        minHeight = h,
+                        maxHeight = h,
+                    ),
+                )
+                layout(placeable.width, h) { placeable.place(0, 0) }
+            }
+            .padding(1.dp)
             .clip(MaterialTheme.shapes.small)
             .then(gesture),
         color = if (course.isDraft) {
@@ -740,13 +751,12 @@ private fun CourseBlock(
                         .padding(top = 1.dp),
                     color = accent,
                     onStart = {
-                        resizeFromPx = (course.periodFrom - 1) * rowPx
+                        busy = true
                     },
                     onDrag = { dy ->
-                        val base = (course.periodFrom - 1) * rowPx
-                        val minPx = 0f
-                        val maxPx = (course.periodTo - 1) * rowPx
-                        resizeFromPx = ((resizeFromPx ?: base) + dy).coerceIn(minPx, maxPx)
+                        val bottom = bottomPx.floatValue
+                        topPx.floatValue = (topPx.floatValue + dy)
+                            .coerceIn(0f, bottom - rowPx * 0.4f)
                     },
                     onEnd = { settleResize() },
                 )
@@ -757,13 +767,12 @@ private fun CourseBlock(
                         .padding(bottom = 1.dp),
                     color = accent,
                     onStart = {
-                        resizeToPx = course.periodTo * rowPx
+                        busy = true
                     },
                     onDrag = { dy ->
-                        val base = course.periodTo * rowPx
-                        val minPx = course.periodFrom * rowPx
-                        val maxPx = periodCount * rowPx
-                        resizeToPx = ((resizeToPx ?: base) + dy).coerceIn(minPx, maxPx)
+                        val top = topPx.floatValue
+                        bottomPx.floatValue = (bottomPx.floatValue + dy)
+                            .coerceIn(top + rowPx * 0.4f, periodCount * rowPx)
                     },
                     onEnd = { settleResize() },
                 )
@@ -783,8 +792,8 @@ private fun DragHandle(
 ) {
     Box(
         modifier = modifier
-            .width(44.dp)
-            .height(14.dp)
+            .width(56.dp)
+            .height(16.dp)
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { onStart() },
@@ -800,7 +809,7 @@ private fun DragHandle(
     ) {
         Box(
             Modifier
-                .width(26.dp)
+                .width(28.dp)
                 .height(3.dp)
                 .background(color.copy(alpha = 0.85f), MaterialTheme.shapes.extraSmall),
         )
