@@ -63,12 +63,14 @@ class UpdateDownloadService : Service() {
         scope?.cancel()
         val s = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope = s
+        UpdateProgress.start()
         s.launch {
             var lastTime = 0L
             var lastBytes = 0L
             try {
                 // ---- 优先走差量补丁：只下载变化的部分，本地还原成完整包
                 val patched = tryPatch(info) { done, total, pct ->
+                    UpdateProgress.update(pct)
                     val now = System.currentTimeMillis()
                     if (now - lastTime > 800) {
                         lastTime = now
@@ -77,6 +79,7 @@ class UpdateDownloadService : Service() {
                 }
                 val apk = patched ?: UpdateChecker.downloadApk(this@UpdateDownloadService, info) { done, total ->
                     val pct = if (total > 0) ((done * 100) / total).toInt() else 0
+                    UpdateProgress.update(pct)
                     val now = System.currentTimeMillis()
                     if (now - lastTime > 800) {
                         val speed = if (lastTime > 0 && now > lastTime) {
@@ -208,6 +211,7 @@ class UpdateDownloadService : Service() {
     }
 
     private fun onCompleted(apk: File, info: UpdateInfo) {
+        UpdateProgress.done(apk.absolutePath)
         val install = installPendingIntent(apk)
         val n = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -224,6 +228,7 @@ class UpdateDownloadService : Service() {
     }
 
     private fun onFailed(message: String) {
+        UpdateProgress.fail(message)
         val openApp = PendingIntent.getActivity(
             this,
             2,

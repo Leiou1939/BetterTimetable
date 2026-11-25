@@ -1,6 +1,6 @@
 package com.liangyuchen.timetable.ui
 
-import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.animateContentSize
@@ -162,7 +162,6 @@ fun TimetableScreen(
     var showSchoolPicker by remember { mutableStateOf(false) }
     var pendingSchool by remember { mutableStateOf(viewModel.importSchool) }
     var showFeedback by remember { mutableStateOf(false) }
-    var showFriends by remember { mutableStateOf(false) }
     var showSchoolRequest by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -333,9 +332,13 @@ fun TimetableScreen(
                             Icon(Icons.Filled.FileOpen, contentDescription = "导入课表")
                         }
                     }
-                    // 同学：看谁在上课、谁有空
-                    IconButton(onClick = { showFriends = true }) {
-                        Icon(Icons.Filled.People, contentDescription = "同学")
+                    // 编辑课表：功能待做，先用铅笔占位
+                    IconButton(onClick = {
+                        android.widget.Toast
+                            .makeText(context, "编辑课表：稍后开放", android.widget.Toast.LENGTH_SHORT)
+                            .show()
+                    }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "编辑课表")
                     }
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Filled.Settings, contentDescription = "设置")
@@ -520,15 +523,6 @@ fun TimetableScreen(
             context = context,
             repo = UpdateChecker.repo(context),
             onDismiss = { showSchoolRequest = false },
-        )
-    }
-
-    if (showFriends) {
-        FriendsDialog(
-            context = context,
-            myData = data,
-            today = today,
-            onDismiss = { showFriends = false },
         )
     }
 

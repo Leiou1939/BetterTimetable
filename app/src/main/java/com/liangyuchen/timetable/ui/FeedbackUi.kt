@@ -1,10 +1,9 @@
 package com.liangyuchen.timetable.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import com.liangyuchen.timetable.update.Feedback
-import com.liangyuchen.timetable.update.UpdateChecker
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,28 +23,37 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.liangyuchen.timetable.update.Feedback
+import com.liangyuchen.timetable.update.UpdateChecker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** 反馈类型：决定 GitHub Issue 的 label。 */
+private enum class Kind(val label: String, val title: String, val ghLabel: String) {
+    BUG("bug 反馈", "Bug 反馈", "bug"),
+    IDEA("新功能建议", "新功能建议", "enhancement"),
+}
 
 /**
- * 问题反馈对话框：校验 → 跳到 GitHub 新建 Issue（预填内容）。
+ * 问题反馈：选类型 → 写问题 → 直接建对应类型的 GitHub Issue。
  */
 @Composable
 fun FeedbackDialog(
     context: Context,
     repo: String,
-    schoolName: String,
+    @Suppress("UNUSED_PARAMETER") schoolName: String,
     onDismiss: () -> Unit,
 ) {
     var description by remember { mutableStateOf("") }
-    var contact by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(Kind.BUG) }
     var error by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var doneUrl by remember { mutableStateOf<String?>(null) }
@@ -54,7 +61,7 @@ fun FeedbackDialog(
 
     val body = Feedback.buildBody(
         description = description,
-        contact = contact,
+        contact = "",
         appVersion = UpdateChecker.localVersionName(),
         versionCode = UpdateChecker.localVersionCode(),
         school = schoolName,
@@ -62,7 +69,7 @@ fun FeedbackDialog(
 
     fun openInBrowser() {
         runCatching {
-            val uri = Feedback.issueUri(repo, Feedback.buildTitle(description), body)
+            val uri = Feedback.issueUri(repo, "${kind.title}：${Feedback.buildTitle(description)}", body, kind.ghLabel)
             context.startActivity(
                 android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -75,7 +82,7 @@ fun FeedbackDialog(
     }
 
     fun submit() {
-        val problem = Feedback.validate(context, description, contact.trim())
+        val problem = Feedback.validate(context, description)
         error = problem
         if (problem != null) return
         if (!Feedback.canSubmitDirectly()) {
@@ -86,7 +93,12 @@ fun FeedbackDialog(
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    Feedback.submitDirectly(repo, Feedback.buildTitle(description), body)
+                    Feedback.submitDirectly(
+                        repo,
+                        "${kind.title}：${Feedback.buildTitle(description)}",
+                        body,
+                        kind.ghLabel,
+                    )
                 }
             }
             sending = false
@@ -94,7 +106,6 @@ fun FeedbackDialog(
                 Feedback.remember(context, description)
                 doneUrl = url
             }.onFailure {
-                // 自动提交失败（令牌过期/没网/限流）→ 退回浏览器预填
                 error = "自动提交失败（${it.message ?: "未知原因"}），改用浏览器提交"
                 openInBrowser()
             }
@@ -104,10 +115,10 @@ fun FeedbackDialog(
     doneUrl?.let { url ->
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("反馈已提交", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
+            title = { Text("已提交", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
             text = {
                 Column {
-                    Text("已经创建 GitHub Issue，感谢反馈！", fontSize = 13.sp)
+                    Text("已经创建 GitHub Issue", fontSize = 13.sp)
                     if (url.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         Text(url, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
@@ -121,26 +132,45 @@ fun FeedbackDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text("反馈问题", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (Feedback.canSubmitDirectly()) {
-                        "提交后会直接创建 GitHub Issue"
-                    } else {
-                        "会在浏览器里打开 GitHub 的新建 Issue 页面，内容已填好，确认后提交"
-                    },
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
+        title = { Text("反馈问题", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = 440.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
+                // 类型：决定 Issue 打 bug 还是 enhancement
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Kind.entries.forEach { k ->
+                        val on = k == kind
+                        Text(
+                            k.label,
+                            fontSize = 13.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (on) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier
+                                .clip(MaterialTheme.shapes.small)
+                                .background(
+                                    if (on) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                )
+                                .clickable {
+                                    kind = k
+                                    error = null
+                                }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = description,
                     onValueChange = {
@@ -152,22 +182,6 @@ fun FeedbackDialog(
                     minLines = 4,
                     maxLines = 8,
                 )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = contact,
-                    onValueChange = { contact = it.take(60) },
-                    label = { Text("联系方式（可选）", fontSize = 12.sp) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "会自动附带：App 版本 ${UpdateChecker.localVersionName()}" +
-                        "（${UpdateChecker.localVersionCode()}）· Android ${android.os.Build.VERSION.RELEASE}" +
-                        " · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 error?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
@@ -176,23 +190,9 @@ fun FeedbackDialog(
         },
         confirmButton = {
             Button(onClick = { submit() }, enabled = !sending) {
-                Text(
-                    when {
-                        sending -> "提交中…"
-                        Feedback.canSubmitDirectly() -> "提交反馈"
-                        else -> "去 GitHub 提交"
-                    },
-                )
+                Text(if (sending) "提交中…" else "提交")
             }
         },
-        dismissButton = {
-            Row {
-                TextButton(onClick = {
-                    val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clip.setPrimaryClip(ClipData.newPlainText("feedback", body))
-                }) { Text("复制内容") }
-                TextButton(onClick = onDismiss) { Text("取消") }
-            }
-        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
     )
 }

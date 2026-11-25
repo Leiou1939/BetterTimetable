@@ -1,5 +1,7 @@
 package com.liangyuchen.timetable.update
 
+import java.io.File
+import androidx.compose.runtime.collectAsState
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -272,25 +274,62 @@ fun UpdateDialog(
                     }
 
                     is UpdateState.InBackground -> {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(10.dp))
-                        Text("已转入后台下载", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "进度看通知栏；可以退出 App，下载完点通知即可安装。",
-                            fontSize = 12.sp,
-                        )
-                        if (!ApkInstaller.canInstall(context)) {
-                            Spacer(Modifier.height(8.dp))
+                        val pct by UpdateProgress.percent.collectAsState()
+                        val apkPath by UpdateProgress.apkPath.collectAsState()
+                        val failure by UpdateProgress.error.collectAsState()
+                        val apkFile = apkPath?.let { File(it) }
+
+                        if (failure != null) {
+                            Text("下载失败：$failure", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                        }
+
+                        if (apkFile != null && apkFile.exists()) {
+                            // ---- 下载完成：直接在这个窗口里装
+                            Text("下载完成", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "手机还没允许「课程表」安装应用，装之前要先打开这个开关。",
+                                text = "安装包 ${apkFile.length() / 1024 / 1024} MB 已就绪，点下面的按钮安装",
                                 fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.error,
                             )
-                            OutlinedButton(
-                                onClick = { ApkInstaller.openInstallPermission(context) },
+                            if (!ApkInstaller.canInstall(context)) {
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = "系统需要你允许「课程表」安装应用。点下面的按钮，会直接打开这个开关。",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                OutlinedButton(
+                                    onClick = { ApkInstaller.openInstallPermission(context) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("去允许安装") }
+                            }
+                        } else {
+                            // ---- 下载中
+                            val progress = (pct.coerceAtLeast(0)) / 100f
+                            LinearProgressIndicator(
+                                progress = progress,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("去开启安装权限") }
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (pct < 0) "正在准备下载…" else "正在下载 $pct%",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    "可关闭窗口",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "下载在后台继续，通知栏也有同样的进度；完成后回到这里就能装。",
+                                fontSize = 12.sp,
+                            )
                         }
                     }
                 }
@@ -308,7 +347,21 @@ fun UpdateDialog(
                     enabled = false,
                 ) { Text("请稍候") }
 
-                is UpdateState.InBackground -> Button(onClick = onDismiss) { Text("知道了") }
+                is UpdateState.InBackground -> {
+                    val apkPath by UpdateProgress.apkPath.collectAsState()
+                    val apkFile = apkPath?.let { File(it) }
+                    if (apkFile != null && apkFile.exists()) {
+                        Button(onClick = {
+                            if (ApkInstaller.canInstall(context)) {
+                                ApkInstaller.install(context, apkFile)
+                            } else {
+                                ApkInstaller.openInstallPermission(context)
+                            }
+                        }) { Text("立即安装") }
+                    } else {
+                        Button(onClick = onDismiss) { Text("收起") }
+                    }
+                }
 
                 is UpdateState.Failed -> Button(onClick = { startCheck() }) { Text("重试") }
 

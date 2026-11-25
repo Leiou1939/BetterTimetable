@@ -34,7 +34,7 @@ object Feedback {
     private const val MAX_PER_DAY = 3                // 每天最多 3 条
 
     /** 校验结果：null 表示通过，否则是给用户看的提示。 */
-    fun validate(context: Context, text: String, contact: String): String? {
+    fun validate(context: Context, text: String): String? {
         val body = text.trim()
         if (body.isEmpty()) return "请先描述一下遇到的问题"
         if (body.length < MIN_LENGTH) return "再多写几个字吧（至少 $MIN_LENGTH 个字）"
@@ -61,7 +61,6 @@ object Feedback {
         val hash = sha1(body)
         val hashes = (prefs.getString(KEY_HASHES, "") ?: "").split(',').filter { it.isNotEmpty() }
         if (hashes.contains(hash)) return "这条反馈好像已经提交过了"
-        if (contact.length > 60) return "联系方式太长了"
         return null
     }
 
@@ -90,14 +89,14 @@ object Feedback {
      * 直接调 GitHub API 建 Issue。
      * @return 成功时返回 issue 链接；失败抛异常（调用方回退到浏览器）。
      */
-    fun submitDirectly(repo: String, title: String, body: String): String {
+    fun submitDirectly(repo: String, title: String, body: String, label: String = "bug"): String {
         val token = BuildConfig.FEEDBACK_TOKEN
         if (token.isBlank()) throw IllegalStateException("没有配置反馈令牌")
         val slug = repo.ifBlank { "Leiou1939/BetterTimetable" }
         val payload = JSONObject()
             .put("title", title)
             .put("body", body)
-            .put("labels", org.json.JSONArray().put("bug"))
+            .put("labels", org.json.JSONArray().put(label))
             .toString()
         val conn = (URL("https://api.github.com/repos/$slug/issues").openConnection()
             as HttpURLConnection).apply {
@@ -130,11 +129,12 @@ object Feedback {
         repo: String,
         title: String,
         body: String,
+        label: String = "bug",
     ): Uri {
         val slug = repo.ifBlank { "Leiou1939/BetterTimetable" }
         return Uri.parse("https://github.com/$slug/issues/new")
             .buildUpon()
-            .appendQueryParameter("labels", "bug")
+            .appendQueryParameter("labels", label)
             .appendQueryParameter("title", title)
             .appendQueryParameter("body", body)
             .build()
