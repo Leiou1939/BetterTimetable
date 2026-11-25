@@ -713,7 +713,13 @@ private fun CourseBlock(
         ),
     ) {
         Box {
-            Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)) {
+            // 文字按「初始跨度」定高：拖动/拉伸时外层高度在变，但这段内容
+            // 的约束不变，Compose 会跳过文字测量，帧率就稳住了
+            Column(
+                modifier = Modifier
+                    .height(rowHeight * span)
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
+            ) {
                 Text(
                     text = if (course.isDraft) "新课程" else course.name,
                     fontSize = nameSize,
