@@ -1,5 +1,10 @@
 package com.liangyuchen.timetable.ui
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -154,6 +159,11 @@ fun TimetableScreen(
     var selectedDay by remember { mutableStateOf(ScheduleCalc.dayIndexOf(today)) }
     var dayMode by remember { mutableStateOf(false) }
     var detailCourse by remember { mutableStateOf<Course?>(null) }
+    var editMode by remember { mutableStateOf(false) }
+    var editingCourse by remember { mutableStateOf<Course?>(null) }
+    var pencilCenter by remember { mutableStateOf(Offset.Zero) }
+    val editRipple = remember { androidx.compose.animation.core.Animatable(0f) }
+    val editScope = androidx.compose.runtime.rememberCoroutineScope()
     var showSettings by remember { mutableStateOf(false) }
     var showCalendarPicker by remember { mutableStateOf(false) }
     var calendars by remember { mutableStateOf<List<CalendarAccount>>(emptyList()) }
@@ -280,6 +290,22 @@ fun TimetableScreen(
         }
     }
 
+    // 进入编辑模式时，从铅笔按钮位置扩散一圈蓝色
+    if (editRipple.value > 0f) {
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {},
+        ) {
+            val maxR = kotlin.math.hypot(size.width, size.height)
+            drawCircle(
+                color = Color(0x332C6BE4),
+                radius = maxR * editRipple.value,
+                center = pencilCenter,
+            )
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
@@ -332,13 +358,39 @@ fun TimetableScreen(
                             Icon(Icons.Filled.FileOpen, contentDescription = "导入课表")
                         }
                     }
-                    // 编辑课表：功能待做，先用铅笔占位
-                    IconButton(onClick = {
-                        android.widget.Toast
-                            .makeText(context, "编辑课表：稍后开放", android.widget.Toast.LENGTH_SHORT)
-                            .show()
-                    }) {
-                        Icon(Icons.Filled.Edit, contentDescription = "编辑课表")
+                    IconButton(
+                        onClick = {
+                            if (editMode) {
+                                editMode = false
+                            } else {
+                                editMode = true
+                                editScope.launch {
+                                    editRipple.snapTo(0f)
+                                    editRipple.animateTo(
+                                        1f,
+                                        animationSpec = tween(460, easing = FastOutSlowInEasing),
+                                    )
+                                    editRipple.snapTo(0f)
+                                }
+                            }
+                        },
+                        modifier = Modifier.onGloballyPositioned { coords ->
+                            val b = coords.boundsInRoot()
+                            pencilCenter = Offset(
+                                b.left + b.width / 2f,
+                                b.top + b.height / 2f,
+                            )
+                        },
+                    ) {
+                        Icon(
+                            if (editMode) Icons.Filled.Check else Icons.Filled.Edit,
+                            contentDescription = if (editMode) "完成编辑" else "编辑课表",
+                            tint = if (editMode) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
                     }
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Filled.Settings, contentDescription = "设置")
@@ -385,7 +437,27 @@ fun TimetableScreen(
                     week = viewModel.week,
                     today = today,
                     selectedDay = selectedDay,
-                    onCourseClick = { detailCourse = it },
+                    editMode = editMode,
+                    onCourseClick = { course ->
+                        if (editMode) editingCourse = course else detailCourse = course
+                    },
+                    onCourseChange = { updated ->
+                        viewModel.upsertCourse(updated)
+                    },
+                    onCreateDraft = { day, period ->
+                        val draft = Course(
+                            id = "draft-" + java.util.UUID.randomUUID(),
+                            name = "",
+                            day = day,
+                            periodFrom = period,
+                            periodTo = (period + 1).coerceAtMost(data.periods.size),
+                            weeks = (1..data.totalWeeks).toList(),
+                            weekSpec = "1-${data.totalWeeks}",
+                            isDraft = true,
+                        )
+                        viewModel.upsertCourse(draft)
+                        editingCourse = draft
+                    },
                     onSelectDay = {
                         selectedDay = it
                         dayMode = true
@@ -402,6 +474,26 @@ fun TimetableScreen(
                 )
             }
         }
+    }
+
+    editingCourse?.let { course ->
+        CourseEditorDialog(
+            course = course,
+            totalWeeks = data.totalWeeks,
+            onSave = { updated ->
+                viewModel.upsertCourse(updated.copy(isDraft = false))
+                editingCourse = null
+            },
+            onDelete = {
+                viewModel.deleteCourse(course.id)
+                editingCourse = null
+            },
+            onDismiss = {
+                // 占位格没填内容就关掉 → 直接丢掉
+                if (course.isDraft) viewModel.deleteCourse(course.id)
+                editingCourse = null
+            },
+        )
     }
 
     detailCourse?.let { course ->
@@ -754,6 +846,150 @@ private fun DayList(
 }
 
 /** 课程详情：完整信息 + 单双周标识 + 一键同步。 */
+
+@Composable
+private fun CourseEditorDialog(
+    course: Course,
+    totalWeeks: Int,
+    onSave: (Course) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember { mutableStateOf(course.name) }
+    var teacher by remember { mutableStateOf(course.teacher) }
+    var room by remember { mutableStateOf(course.room) }
+    var weeksText by remember {
+        mutableStateOf(course.weekSpec.ifBlank { "1-$totalWeeks" })
+    }
+    var makeup by remember { mutableStateOf(course.isMakeup) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (course.isDraft) "新建课程" else "编辑课程",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(24); error = null },
+                    label = { Text("课程名", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = teacher,
+                        onValueChange = { teacher = it.take(20) },
+                        label = { Text("教师", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = room,
+                        onValueChange = { room = it.take(20) },
+                        label = { Text("教室", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = weeksText,
+                    onValueChange = { weeksText = it.take(24) },
+                    label = { Text("上课周数（1-16 / 1-16单 / 1,3,5）", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("补课", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            "课表上会带一个「补」标记",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = makeup, onCheckedChange = { makeup = it })
+                }
+                error?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val weeks = parseWeeks(weeksText, totalWeeks)
+                if (name.isBlank()) {
+                    error = "先填一个课程名"
+                    return@Button
+                }
+                if (weeks.isEmpty()) {
+                    error = "周数看不懂，用 1-16 这种写法"
+                    return@Button
+                }
+                onSave(
+                    course.copy(
+                        name = name.trim(),
+                        teacher = teacher.trim(),
+                        room = room.trim(),
+                        weeks = weeks,
+                        weekSpec = weeksText.trim(),
+                        isMakeup = makeup,
+                        isDraft = false,
+                    ),
+                )
+            }) { Text("保存", fontSize = 13.sp) }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDelete) {
+                    Text("删除", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = onDismiss) { Text("关闭", fontSize = 13.sp) }
+            }
+        },
+    )
+}
+
+/** 把「1-16」「1-16单」「1,3,5-9」解析成周次列表。 */
+private fun parseWeeks(text: String, totalWeeks: Int): List<Int> {
+    val raw = text.trim()
+    if (raw.isEmpty()) return (1..totalWeeks).toList()
+    val odd = raw.contains("单")
+    val even = raw.contains("双")
+    val cleaned = raw.replace("单", "").replace("双", "").replace("周", "")
+        .replace("（", "").replace("）", "").replace("(", "").replace(")", "")
+        .replace("，", ",").trim()
+
+    val set = sortedSetOf<Int>()
+    cleaned.split(",").filter { it.isNotBlank() }.forEach { part ->
+        val piece = part.trim()
+        if (piece.contains("-")) {
+            val bounds = piece.split("-").filter { it.isNotBlank() }
+            val a = bounds.getOrNull(0)?.toIntOrNull() ?: return@forEach
+            val b = bounds.getOrNull(1)?.toIntOrNull() ?: a
+            for (w in minOf(a, b)..maxOf(a, b)) set.add(w)
+        } else {
+            piece.toIntOrNull()?.let { set.add(it) }
+        }
+    }
+    return set.filter { it in 1..totalWeeks }
+        .filter { if (odd) it % 2 == 1 else if (even) it % 2 == 0 else true }
+}
+
 @Composable
 private fun CourseDetailDialog(
     course: Course,
@@ -837,21 +1073,7 @@ private fun CourseDetailDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onSyncToCalendar) {
-                Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("同步到日历")
-            }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onShareIcs) {
-                    Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(2.dp))
-                    Text("导出")
-                }
-                TextButton(onClick = onDismiss) { Text("关闭") }
-            }
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("关闭") }
         },
     )
 }

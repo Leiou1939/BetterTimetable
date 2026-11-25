@@ -46,6 +46,10 @@ data class Course(
     val periodTo: Int = 1,
     val weeks: List<Int> = emptyList(),
     val weekSpec: String = "",
+    /** 补课：不是常规排课，课表上打一个标记。 */
+    val isMakeup: Boolean = false,
+    /** 编辑模式里刚点出来的占位格（还没填内容）。 */
+    val isDraft: Boolean = false,
 ) {
     fun occursIn(week: Int): Boolean = weeks.contains(week)
 

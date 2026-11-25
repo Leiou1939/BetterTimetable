@@ -256,12 +256,6 @@ fun UpdateDialog(
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "GitHub 在国内下载可能较慢，建议点「下载并安装」后转到后台，看通知栏进度。",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
                         Text("更新内容", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -286,11 +280,6 @@ fun UpdateDialog(
                         if (apkFile != null && apkFile.exists()) {
                             // ---- 下载完成：直接在这个窗口里装
                             Text("下载完成", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "安装包 ${apkFile.length() / 1024 / 1024} MB 已就绪，点下面的按钮安装",
-                                fontSize = 12.sp,
-                            )
                             if (!ApkInstaller.canInstall(context)) {
                                 Spacer(Modifier.height(10.dp))
                                 Text(
@@ -312,23 +301,10 @@ fun UpdateDialog(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Spacer(Modifier.height(10.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    if (pct < 0) "正在准备下载…" else "正在下载 $pct%",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Spacer(Modifier.weight(1f))
-                                Text(
-                                    "可关闭窗口",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "下载在后台继续，通知栏也有同样的进度；完成后回到这里就能装。",
-                                fontSize = 12.sp,
+                                if (pct < 0) "正在准备下载…" else "正在下载 $pct%",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }

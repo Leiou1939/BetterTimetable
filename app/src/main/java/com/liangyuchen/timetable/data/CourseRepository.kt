@@ -95,6 +95,7 @@ class CourseRepository(private val context: Context) {
                         periodTo = c.optInt("periodTo", 1).coerceAtLeast(1),
                         weeks = weeks.filter { it > 0 }.distinct().sorted(),
                         weekSpec = c.optString("weekSpec", ""),
+                isMakeup = c.optBoolean("isMakeup", false),
                     )
                 }
             }
@@ -157,7 +158,8 @@ class CourseRepository(private val context: Context) {
                         .put("periodFrom", c.periodFrom)
                         .put("periodTo", c.periodTo)
                         .put("weeks", weeksJson)
-                        .put("weekSpec", c.weekSpec),
+                        .put("weekSpec", c.weekSpec)
+                        .put("isMakeup", c.isMakeup),
                 )
             }
             root.put("courses", coursesJson)

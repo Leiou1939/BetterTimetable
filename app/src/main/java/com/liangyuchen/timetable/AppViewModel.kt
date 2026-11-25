@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.liangyuchen.timetable.data.Course
 import com.liangyuchen.timetable.data.CourseRepository
 import com.liangyuchen.timetable.data.Period
 import com.liangyuchen.timetable.data.ScheduleCalc
@@ -116,6 +117,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 清空课表：课程清掉，开学日期与作息时间保留。 */
+    /** 新增或覆盖一门课（编辑模式用）。 */
+    fun upsertCourse(course: Course) {
+        val list = data.courses.filterNot { it.id == course.id } + course
+        update(data.copy(courses = list))
+    }
+
+    /** 删除一门课。 */
+    fun deleteCourse(id: String) {
+        update(data.copy(courses = data.courses.filterNot { it.id == id }))
+    }
+
     fun clearCourses() {
         update(data.copy(courses = emptyList()))
         week = 1

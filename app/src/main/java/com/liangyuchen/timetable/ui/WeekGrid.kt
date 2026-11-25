@@ -1,5 +1,11 @@
 package com.liangyuchen.timetable.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -141,6 +147,9 @@ fun WeekGrid(
     today: LocalDate,
     selectedDay: Int,
     onCourseClick: (Course) -> Unit,
+    editMode: Boolean = false,
+    onCourseChange: (Course) -> Unit = {},
+    onCreateDraft: (Int, Int) -> Unit = { _, _ -> },
     onSelectDay: (Int) -> Unit = {},
     onPreviousWeek: () -> Unit = {},
     onNextWeek: () -> Unit = {},
@@ -307,6 +316,27 @@ fun WeekGrid(
                                 .height(gridHeight),
                         ) {
                             DrawGridLines(periods.size, gridHeight, metrics.gridWidth, rowHeight)
+                            // 编辑模式下，点空白处就在那里放一个占位格子
+                            val tapColPx = with(LocalDensity.current) { metrics.dayCol.toPx() }
+                            val tapRowPx = with(LocalDensity.current) { rowHeight.toPx() }
+                            if (editMode) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .pointerInput(days, periods.size, tapColPx, tapRowPx) {
+                                            detectTapGestures { off ->
+                                                if (tapColPx <= 0f || tapRowPx <= 0f) {
+                                                    return@detectTapGestures
+                                                }
+                                                val day = (off.x / tapColPx).toInt()
+                                                    .coerceIn(0, days - 1)
+                                                val period = (off.y / tapRowPx).toInt()
+                                                    .coerceIn(0, periods.size - 1) + 1
+                                                onCreateDraft(day, period)
+                                            }
+                                        },
+                                )
+                            }
                             for (day in 0 until days) {
                                 Box(
                                     modifier = Modifier
@@ -330,7 +360,11 @@ fun WeekGrid(
                                             rowHeight = rowHeight,
                                             nameSize = nameSize,
                                             roomSize = roomSize,
+                                            editMode = editMode,
+                                            dayCount = days,
+                                            periodCount = periods.size,
                                             onClick = { onCourseClick(course) },
+                                            onChange = onCourseChange,
                                         )
                                     }
                                 }
@@ -477,6 +511,7 @@ private fun DayHeaderRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CourseBlock(
     course: Course,
@@ -484,47 +519,205 @@ private fun CourseBlock(
     rowHeight: Dp,
     nameSize: androidx.compose.ui.unit.TextUnit,
     roomSize: androidx.compose.ui.unit.TextUnit,
+    editMode: Boolean,
+    dayCount: Int,
+    periodCount: Int,
     onClick: () -> Unit,
+    onChange: (Course) -> Unit,
 ) {
     val span = (course.periodTo - course.periodFrom + 1).coerceAtLeast(1)
-    val accent = colorFor(course.colorKey)
-    // 能放几行取决于格子的实际高度（而不是"跨几节"），这样大字块不会被省略号截掉
+    val accent = if (course.isDraft) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        colorFor(course.colorKey)
+    }
     val usableHeight = (rowHeight * span - 12.dp).coerceAtLeast(18.dp)
     val maxNameLines = (usableHeight / 13.dp).toInt().coerceIn(2, 8)
     val maxRoomLines = ((usableHeight / 13.dp).toInt() / 3).coerceIn(1, 3)
+
+    // 拖动 / 拉伸用像素换算成格子
+    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
+    val colPx = with(LocalDensity.current) { width.toPx() }
+    var dragY by remember { mutableStateOf(0f) }
+    var dragX by remember { mutableStateOf(0f) }
+
+    fun commitMove(dy: Float, dx: Float) {
+        if (rowPx <= 0f || colPx <= 0f) return
+        val dRow = Math.round(dy / rowPx)
+        val dCol = Math.round(dx / colPx)
+        if (dRow == 0 && dCol == 0) return
+        val newFrom = (course.periodFrom + dRow).coerceIn(1, (periodCount - span + 1).coerceAtLeast(1))
+        val newDay = (course.day + dCol).coerceIn(0, (dayCount - 1).coerceAtLeast(0))
+        onChange(
+            course.copy(
+                day = newDay,
+                periodFrom = newFrom,
+                periodTo = newFrom + span - 1,
+            ),
+        )
+    }
+
+    val gesture = if (!editMode) {
+        Modifier.clickable(onClick = onClick)
+    } else {
+        Modifier
+            .pointerInput(course.id, rowPx, colPx) {
+                detectTapGestures(onTap = { onClick() })
+            }
+            .pointerInput(course.id, rowPx, colPx) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { dragX = 0f; dragY = 0f },
+                    onDragEnd = {
+                        commitMove(dragY, dragX)
+                        dragX = 0f
+                        dragY = 0f
+                    },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        dragX += amount.x
+                        dragY += amount.y
+                    },
+                )
+            }
+    }
+
     Surface(
         modifier = Modifier
-            .offset(y = rowHeight * (course.periodFrom - 1))
+            .offset(y = rowHeight * (course.periodFrom - 1) + with(LocalDensity.current) { dragY.toDp() })
             .padding(1.dp)
             .width(width - 1.dp)
             .height(rowHeight * span - 2.dp)
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick),
-        color = accent.copy(alpha = 0.16f),
+            .then(gesture),
+        color = if (course.isDraft) {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+        } else {
+            accent.copy(alpha = 0.16f)
+        },
         shape = MaterialTheme.shapes.small,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
+        border = BorderStroke(
+            if (course.isDraft) 2.dp else 1.dp,
+            if (course.isDraft) accent.copy(alpha = 0.5f) else accent.copy(alpha = 0.55f),
+        ),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)) {
-            Text(
-                text = course.name,
-                fontSize = nameSize,
-                lineHeight = nameSize * 1.2f,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = maxNameLines,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (course.room.isNotEmpty()) {
+        Box {
+            Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)) {
                 Text(
-                    text = "@" + course.room,
-                    fontSize = roomSize,
-                    lineHeight = roomSize * 1.2f,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = maxRoomLines,
+                    text = if (course.isDraft) "新课程" else course.name,
+                    fontSize = nameSize,
+                    lineHeight = nameSize * 1.2f,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = maxNameLines,
                     overflow = TextOverflow.Ellipsis,
+                )
+                if (course.room.isNotEmpty()) {
+                    Text(
+                        text = "@" + course.room,
+                        fontSize = roomSize,
+                        lineHeight = roomSize * 1.2f,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = maxRoomLines,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            // 补课标记
+            if (course.isMakeup && !course.isDraft) {
+                Text(
+                    text = "补",
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(2.dp)
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.shapes.extraSmall,
+                        )
+                        .padding(horizontal = 3.dp, vertical = 1.dp),
+                )
+            }
+
+            // 编辑模式：上下两个拖动把手，拉长 / 缩短
+            if (editMode) {
+                DragHandle(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 2.dp),
+                    color = accent,
+                    onStart = { dragY = 0f },
+                    onDrag = { dy ->
+                        val dRow = Math.round(dy / rowPx)
+                        val newFrom = (course.periodFrom + dRow).coerceIn(1, course.periodTo)
+                        if (newFrom != course.periodFrom) {
+                            onChange(course.copy(periodFrom = newFrom))
+                        }
+                    },
+                )
+
+                DragHandle(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 2.dp),
+                    color = accent,
+                    onStart = { dragY = 0f },
+                    onDrag = { dy ->
+                        val dRow = Math.round(dy / rowPx)
+                        val newTo = (course.periodTo + dRow)
+                            .coerceIn(course.periodFrom, periodCount)
+                        if (newTo != course.periodTo) {
+                            onChange(course.copy(periodTo = newTo))
+                        }
+                    },
                 )
             }
         }
+    }
+}
+
+/** 课程块上下两端的拖动条。 */
+@Composable
+private fun DragHandle(
+    modifier: Modifier,
+    color: Color,
+    onStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+) {
+    var total by remember { mutableStateOf(0f) }
+    var lastStep by remember { mutableStateOf(0) }
+    Box(
+        modifier = modifier
+            .width(30.dp)
+            .height(12.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = {
+                        total = 0f
+                        lastStep = 0
+                        onStart()
+                    },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        total += amount.y
+                        val step = Math.round(total / 8f).toInt()
+                        if (step != lastStep) {
+                            onDrag(amount.y * 8f * (step - lastStep))
+                            lastStep = step
+                        }
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .width(22.dp)
+                .height(3.dp)
+                .background(color.copy(alpha = 0.8f), MaterialTheme.shapes.extraSmall),
+        )
     }
 }
 
