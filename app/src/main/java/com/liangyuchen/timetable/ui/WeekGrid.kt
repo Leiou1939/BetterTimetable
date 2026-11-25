@@ -679,10 +679,10 @@ private fun CourseBlock(
         Modifier.clickable(onClick = onClick)
     } else {
         Modifier
-            .pointerInput(course.id) {
+            .pointerInput(course.id, course.day, course.periodFrom, course.periodTo) {
                 detectTapGestures(onTap = { onClick() })
             }
-            .pointerInput(course.id) {
+            .pointerInput(course.id, course.day, course.periodFrom, course.periodTo) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { onDragStart() },
                     onDragEnd = { onDragEnd() },
