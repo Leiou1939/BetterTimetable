@@ -713,23 +713,17 @@ private fun CourseBlock(
         ),
     ) {
         Box {
-            // 文字按「初始跨度」定高：拖动/拉伸时外层高度在变，但这段内容
-            // 的约束不变，Compose 会跳过文字测量，帧率就稳住了
-            Column(
-                modifier = Modifier
-                    .height(rowHeight * span)
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
-            ) {
+            Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)) {
                 Text(
                     text = if (course.isDraft) "新课程" else course.name,
                     fontSize = nameSize,
                     lineHeight = nameSize * 1.2f,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = maxNameLines,
+                    maxLines = if (editMode) 1 else maxNameLines,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (course.room.isNotEmpty()) {
+                if (!editMode && course.room.isNotEmpty()) {
                     Text(
                         text = "@" + course.room,
                         fontSize = roomSize,
@@ -759,21 +753,23 @@ private fun CourseBlock(
             }
 
             if (editMode) {
-                DragHandle(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 1.dp),
-                    color = accent,
-                    onStart = {
-                        busy = true
-                    },
-                    onDrag = { dy ->
-                        val bottom = bottomPx.floatValue
-                        topPx.floatValue = (topPx.floatValue + dy)
-                            .coerceIn(0f, bottom - rowPx * 0.4f)
-                    },
-                    onEnd = { settleResize() },
-                )
+                if (bottomPx.floatValue - topPx.floatValue > with(LocalDensity.current) { 44.dp.toPx() }) {
+                    DragHandle(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 1.dp),
+                        color = accent,
+                        onStart = {
+                            busy = true
+                        },
+                        onDrag = { dy ->
+                            val bottom = bottomPx.floatValue
+                            topPx.floatValue = (topPx.floatValue + dy)
+                                .coerceIn(0f, bottom - rowPx * 0.4f)
+                        },
+                        onEnd = { settleResize() },
+                    )
+                }
 
                 DragHandle(
                     modifier = Modifier
