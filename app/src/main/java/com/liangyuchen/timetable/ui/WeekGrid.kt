@@ -688,12 +688,17 @@ private fun CourseBlock(
                 val h = (bottomPx.floatValue - topPx.floatValue)
                     .roundToInt()
                     .coerceAtLeast((rowPx * 0.4f).roundToInt())
+                // 内容用「恒定约束」测一次：高度由 layout 决定，拖动时
+                // 约束不变 → Compose 跳过重置测量，帧率就不会忽高忽低。
+                val contentMax = (span * rowPx).roundToInt()
+                    .coerceAtMost(constraints.maxHeight)
+                    .coerceAtLeast(1)
                 val placeable = measurable.measure(
                     constraints.copy(
                         minWidth = constraints.maxWidth,
                         maxWidth = constraints.maxWidth,
-                        minHeight = h,
-                        maxHeight = h,
+                        minHeight = 0,
+                        maxHeight = contentMax,
                     ),
                 )
                 layout(placeable.width, h) { placeable.place(0, 0) }
