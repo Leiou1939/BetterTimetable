@@ -213,6 +213,18 @@ fun WeekGrid(
 
         val hScroll = rememberScrollState()
 
+        // ---- 编辑预览：同一时刻只拖 / 拉一个格子，状态放在网格这一层，
+        //      课程块本身不存任何像素，数据一变就自然回到正确位置。
+        var dragId by remember { mutableStateOf<String?>(null) }
+        var dragDx by remember { mutableFloatStateOf(0f) }
+        var dragDy by remember { mutableFloatStateOf(0f) }
+        var resizeId by remember { mutableStateOf<String?>(null) }
+        var resizeTop by remember { mutableFloatStateOf(0f) }
+        var resizeBottom by remember { mutableFloatStateOf(0f) }
+        val px = with(LocalDensity.current) { rowHeight.toPx() }
+        val colPxFlat = with(LocalDensity.current) { metrics.dayCol.toPx() }
+
+
         // 课表锁死：不再纵向滚动，行高在 gridMetrics 里按可用高度算好，
         // 整张表正好填满一屏（屏太矮时会被裁掉，而不是让用户上下滑）。
         Row(
@@ -366,19 +378,103 @@ fun WeekGrid(
                                     val dayCourses = data.coursesOn(day, shownWeek)
                                     dayCourses.forEach { course ->
                                         key(course.id) {
-                                        CourseBlock(
-                                            course = course,
-                                            width = metrics.dayCol,
-                                            rowHeight = rowHeight,
-                                            nameSize = nameSize,
-                                            roomSize = roomSize,
-                                            editMode = editMode,
-                                            dayCount = days,
-                                            periodCount = periods.size,
-                                            siblings = dayCourses.filter { it.id != course.id },
-                                            onClick = { onCourseClick(course) },
-                                            onChange = onCourseChange,
-                                        )
+                                            CourseBlock(
+                                                course = course,
+                                                width = metrics.dayCol,
+                                                rowHeight = rowHeight,
+                                                nameSize = nameSize,
+                                                roomSize = roomSize,
+                                                editMode = editMode,
+                                                previewDx = if (dragId == course.id) dragDx else 0f,
+                                                previewDy = if (dragId == course.id) dragDy else 0f,
+                                                previewTop = if (resizeId == course.id) resizeTop else null,
+                                                previewBottom = if (resizeId == course.id) resizeBottom else null,
+                                                onMoveStart = {
+                                                    dragId = course.id
+                                                    dragDx = 0f
+                                                    dragDy = 0f
+                                                },
+                                                onMove = { dx, dy ->
+                                                    if (dragId == course.id) {
+                                                        dragDx += dx
+                                                        dragDy += dy
+                                                    }
+                                                },
+                                                onMoveEnd = {
+                                                    if (dragId == course.id) {
+                                                        val span = (course.periodTo - course.periodFrom + 1)
+                                                            .coerceAtLeast(1)
+                                                        val dRow = Math.round(dragDy / px)
+                                                        val dCol = Math.round(dragDx / colPxFlat)
+                                                        val newFrom = (course.periodFrom + dRow).coerceIn(
+                                                            1,
+                                                            (periods.size - span + 1).coerceAtLeast(1),
+                                                        )
+                                                        val newDay = (course.day + dCol)
+                                                            .coerceIn(0, (days - 1).coerceAtLeast(0))
+                                                        val blocked = dayCourses.any {
+                                                            it.id != course.id &&
+                                                                it.periodFrom <= newFrom + span - 1 &&
+                                                                it.periodTo >= newFrom
+                                                        }
+                                                        dragId = null
+                                                        dragDx = 0f
+                                                        dragDy = 0f
+                                                        if (!blocked && days > 0) {
+                                                            onCourseChange(
+                                                                course.copy(
+                                                                    day = newDay,
+                                                                    periodFrom = newFrom,
+                                                                    periodTo = newFrom + span - 1,
+                                                                ),
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                                onResizeStart = { top ->
+                                                    resizeId = course.id
+                                                    resizeTop = (course.periodFrom - 1) * px
+                                                    resizeBottom = course.periodTo * px
+                                                    if (!top) resizeTop = (course.periodFrom - 1) * px
+                                                },
+                                                onResize = { dy, top ->
+                                                    if (resizeId == course.id) {
+                                                        if (top) {
+                                                            resizeTop = (resizeTop + dy)
+                                                                .coerceIn(0f, resizeBottom - px * 0.4f)
+                                                        } else {
+                                                            resizeBottom = (resizeBottom + dy)
+                                                                .coerceIn(
+                                                                    resizeTop + px * 0.4f,
+                                                                    periods.size * px,
+                                                                )
+                                                        }
+                                                    }
+                                                },
+                                                onResizeEnd = {
+                                                    if (resizeId == course.id) {
+                                                        var newFrom = (Math.round(resizeTop / px) + 1)
+                                                            .coerceIn(1, periods.size)
+                                                        var newTo = Math.round(resizeBottom / px)
+                                                            .coerceIn(newFrom, periods.size)
+                                                        val blocked = dayCourses.any {
+                                                            it.id != course.id &&
+                                                                it.periodFrom <= newTo &&
+                                                                it.periodTo >= newFrom
+                                                        }
+                                                        resizeId = null
+                                                        if (!blocked) {
+                                                            onCourseChange(
+                                                                course.copy(
+                                                                    periodFrom = newFrom,
+                                                                    periodTo = newTo,
+                                                                ),
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                                onClick = { onCourseClick(course) },
+                                            )
                                         }
                                     }
                                 }
@@ -534,12 +630,20 @@ private fun CourseBlock(
     nameSize: androidx.compose.ui.unit.TextUnit,
     roomSize: androidx.compose.ui.unit.TextUnit,
     editMode: Boolean,
-    dayCount: Int,
-    periodCount: Int,
-    siblings: List<Course>,
+    previewDx: Float,
+    previewDy: Float,
+    previewTop: Float?,
+    previewBottom: Float?,
+    onMoveStart: () -> Unit,
+    onMove: (Float, Float) -> Unit,
+    onMoveEnd: () -> Unit,
+    onResizeStart: (Boolean) -> Unit,
+    onResize: (Float, Boolean) -> Unit,
+    onResizeEnd: () -> Unit,
     onClick: () -> Unit,
-    onChange: (Course) -> Unit,
 ) {
+    val density = LocalDensity.current
+    val rowPx = with(density) { rowHeight.toPx() }
     val span = (course.periodTo - course.periodFrom + 1).coerceAtLeast(1)
     val accent = if (course.isDraft) {
         MaterialTheme.colorScheme.onSurfaceVariant
@@ -550,135 +654,26 @@ private fun CourseBlock(
     val maxNameLines = (usableHeight / 13.dp).toInt().coerceIn(2, 8)
     val maxRoomLines = ((usableHeight / 13.dp).toInt() / 3).coerceIn(1, 3)
 
-    val density = LocalDensity.current
-    val rowPx = with(density) { rowHeight.toPx() }
-    val colPx = with(density) { width.toPx() }
-    val scope = rememberCoroutineScope()
-
-    // 位置和尺寸只存像素，并在 layout / offset 的 lambda 里读取：
-    // 拖动时只触发「重新布局 + 重绘」，不会重组整棵子树，所以跟手。
-    val topPx = remember(course.id) { mutableFloatStateOf((course.periodFrom - 1) * rowPx) }
-    val bottomPx = remember(course.id) { mutableFloatStateOf(course.periodTo * rowPx) }
-    val offX = remember(course.id) { mutableFloatStateOf(0f) }
-    val offY = remember(course.id) { mutableFloatStateOf(0f) }
-    var busy by remember(course.id) { mutableStateOf(false) }
-
-    // 数据变了（提交之后）把像素对齐回来
-    LaunchedEffect(course.day, course.periodFrom, course.periodTo, rowPx) {
-        if (!busy) {
-            topPx.floatValue = (course.periodFrom - 1) * rowPx
-            bottomPx.floatValue = course.periodTo * rowPx
-            offX.floatValue = 0f
-            offY.floatValue = 0f
-        }
-    }
-
-    fun overlaps(day: Int, from: Int, to: Int): Boolean =
-        siblings.any { it.day == day && it.periodFrom <= to && it.periodTo >= from }
-
-    fun settleMove() {
-        if (rowPx <= 0f || colPx <= 0f) {
-            busy = false
-            return
-        }
-        val dRow = Math.round(offY.floatValue / rowPx)
-        val dCol = Math.round(offX.floatValue / colPx)
-        val newFrom = (course.periodFrom + dRow)
-            .coerceIn(1, (periodCount - span + 1).coerceAtLeast(1))
-        val newDay = (course.day + dCol).coerceIn(0, (dayCount - 1).coerceAtLeast(0))
-        val blocked = overlaps(newDay, newFrom, newFrom + span - 1)
-
-        val targetX = if (blocked) 0f else (newDay - course.day) * colPx
-        val targetY = if (blocked) 0f else (newFrom - course.periodFrom) * rowPx
-        val sX = offX.floatValue
-        val sY = offY.floatValue
-        scope.launch {
-            animate(0f, 1f, animationSpec = tween(150, easing = FastOutSlowInEasing)) { t, _ ->
-                offX.floatValue = sX + (targetX - sX) * t
-                offY.floatValue = sY + (targetY - sY) * t
-            }
-            busy = false
-            if (blocked) {
-                // 被占用：回到原位
-                offX.floatValue = 0f
-                offY.floatValue = 0f
-            } else {
-                // 先写数据，新数据到位后 LaunchedEffect 再把像素对齐，
-                // 这样中间不会出现「回到旧位置」的一帧，也就没有残影
-                onChange(
-                    course.copy(
-                        day = newDay,
-                        periodFrom = newFrom,
-                        periodTo = newFrom + span - 1,
-                    ),
-                )
-                // 立刻把像素也放到新位置，等数据回流前不会闪一下
-                topPx.floatValue = (newFrom - 1) * rowPx
-                bottomPx.floatValue = (newFrom + span - 1) * rowPx
-                offX.floatValue = 0f
-                offY.floatValue = 0f
-            }
-        }
-    }
-
-    fun settleResize() {
-        if (rowPx <= 0f) {
-            busy = false
-            return
-        }
-        val snappedTop = Math.round(topPx.floatValue / rowPx) * rowPx
-        val snappedBottom = Math.round(bottomPx.floatValue / rowPx) * rowPx
-        var newFrom = (snappedTop / rowPx).toInt() + 1
-        var newTo = (snappedBottom / rowPx).toInt()
-        newFrom = newFrom.coerceIn(1, periodCount)
-        newTo = newTo.coerceIn(newFrom, periodCount)
-        val blocked = overlaps(course.day, newFrom, newTo)
-
-        val targetTop = if (blocked) (course.periodFrom - 1) * rowPx else (newFrom - 1) * rowPx
-        val targetBottom = if (blocked) course.periodTo * rowPx else newTo * rowPx
-        val sTop = topPx.floatValue
-        val sBottom = bottomPx.floatValue
-        scope.launch {
-            animate(0f, 1f, animationSpec = tween(130, easing = FastOutSlowInEasing)) { t, _ ->
-                topPx.floatValue = sTop + (targetTop - sTop) * t
-                bottomPx.floatValue = sBottom + (targetBottom - sBottom) * t
-            }
-            busy = false
-            if (blocked) {
-                topPx.floatValue = (course.periodFrom - 1) * rowPx
-                bottomPx.floatValue = course.periodTo * rowPx
-            } else {
-                onChange(course.copy(periodFrom = newFrom, periodTo = newTo))
-                topPx.floatValue = (newFrom - 1) * rowPx
-                bottomPx.floatValue = newTo * rowPx
-            }
-        }
-    }
+    // 位置完全由「数据 + 预览」算出来，块自己不存像素
+    val topPx = previewTop ?: (course.periodFrom - 1) * rowPx
+    val bottomPx = previewBottom ?: (course.periodTo * rowPx)
+    val heightPx = (bottomPx - topPx).coerceAtLeast(rowPx * 0.4f)
 
     val gesture = if (!editMode) {
         Modifier.clickable(onClick = onClick)
     } else {
         Modifier
-            .pointerInput(course.id, rowPx, colPx) {
+            .pointerInput(course.id) {
                 detectTapGestures(onTap = { onClick() })
             }
-            .pointerInput(course.id, rowPx, colPx) {
+            .pointerInput(course.id) {
                 detectDragGesturesAfterLongPress(
-                    onDragStart = {
-                        busy = true
-                        offX.floatValue = 0f
-                        offY.floatValue = 0f
-                    },
-                    onDragEnd = { settleMove() },
-                    onDragCancel = {
-                        offX.floatValue = 0f
-                        offY.floatValue = 0f
-                        busy = false
-                    },
+                    onDragStart = { onMoveStart() },
+                    onDragEnd = { onMoveEnd() },
+                    onDragCancel = { onMoveEnd() },
                     onDrag = { change, amount ->
                         change.consume()
-                        offX.floatValue += amount.x
-                        offY.floatValue += amount.y
+                        onMove(amount.x, amount.y)
                     },
                 )
             }
@@ -688,15 +683,13 @@ private fun CourseBlock(
         modifier = Modifier
             .offset {
                 IntOffset(
-                    offX.floatValue.roundToInt(),
-                    (topPx.floatValue + offY.floatValue).roundToInt(),
+                    previewDx.roundToInt(),
+                    (topPx + previewDy).roundToInt(),
                 )
             }
             .width(width - 1.dp)
             .layout { measurable, constraints ->
-                val h = (bottomPx.floatValue - topPx.floatValue)
-                    .roundToInt()
-                    .coerceAtLeast((rowPx * 0.4f).roundToInt())
+                val h = heightPx.roundToInt().coerceAtLeast(1)
                 val placeable = measurable.measure(
                     constraints.copy(
                         minWidth = constraints.maxWidth,
@@ -767,31 +760,18 @@ private fun CourseBlock(
                         .align(Alignment.TopCenter)
                         .padding(top = 1.dp),
                     color = accent,
-                    onStart = {
-                        busy = true
-                    },
-                    onDrag = { dy ->
-                        val bottom = bottomPx.floatValue
-                        topPx.floatValue = (topPx.floatValue + dy)
-                            .coerceIn(0f, bottom - rowPx * 0.4f)
-                    },
-                    onEnd = { settleResize() },
+                    onStart = { onResizeStart(true) },
+                    onDrag = { dy -> onResize(dy, true) },
+                    onEnd = { onResizeEnd() },
                 )
-
                 DragHandle(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 1.dp),
                     color = accent,
-                    onStart = {
-                        busy = true
-                    },
-                    onDrag = { dy ->
-                        val top = topPx.floatValue
-                        bottomPx.floatValue = (bottomPx.floatValue + dy)
-                            .coerceIn(top + rowPx * 0.4f, periodCount * rowPx)
-                    },
-                    onEnd = { settleResize() },
+                    onStart = { onResizeStart(false) },
+                    onDrag = { dy -> onResize(dy, false) },
+                    onEnd = { onResizeEnd() },
                 )
             }
         }
