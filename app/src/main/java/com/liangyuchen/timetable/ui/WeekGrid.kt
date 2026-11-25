@@ -1,5 +1,6 @@
 package com.liangyuchen.timetable.ui
 
+import androidx.compose.runtime.key
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.layout.layout
@@ -364,6 +365,7 @@ fun WeekGrid(
                                 ) {
                                     val dayCourses = data.coursesOn(day, shownWeek)
                                     dayCourses.forEach { course ->
+                                        key(course.id) {
                                         CourseBlock(
                                             course = course,
                                             width = metrics.dayCol,
@@ -377,6 +379,7 @@ fun WeekGrid(
                                             onClick = { onCourseClick(course) },
                                             onChange = onCourseChange,
                                         )
+                                        }
                                     }
                                 }
                             }
@@ -561,7 +564,7 @@ private fun CourseBlock(
     var busy by remember(course.id) { mutableStateOf(false) }
 
     // 数据变了（提交之后）把像素对齐回来
-    LaunchedEffect(course.periodFrom, course.periodTo, rowPx) {
+    LaunchedEffect(course.day, course.periodFrom, course.periodTo, rowPx) {
         if (!busy) {
             topPx.floatValue = (course.periodFrom - 1) * rowPx
             bottomPx.floatValue = course.periodTo * rowPx
@@ -594,10 +597,14 @@ private fun CourseBlock(
                 offX.floatValue = sX + (targetX - sX) * t
                 offY.floatValue = sY + (targetY - sY) * t
             }
-            offX.floatValue = 0f
-            offY.floatValue = 0f
             busy = false
-            if (!blocked) {
+            if (blocked) {
+                // 被占用：回到原位
+                offX.floatValue = 0f
+                offY.floatValue = 0f
+            } else {
+                // 先写数据，新数据到位后 LaunchedEffect 再把像素对齐，
+                // 这样中间不会出现「回到旧位置」的一帧，也就没有残影
                 onChange(
                     course.copy(
                         day = newDay,
@@ -605,6 +612,11 @@ private fun CourseBlock(
                         periodTo = newFrom + span - 1,
                     ),
                 )
+                // 立刻把像素也放到新位置，等数据回流前不会闪一下
+                topPx.floatValue = (newFrom - 1) * rowPx
+                bottomPx.floatValue = (newFrom + span - 1) * rowPx
+                offX.floatValue = 0f
+                offY.floatValue = 0f
             }
         }
     }
@@ -632,8 +644,13 @@ private fun CourseBlock(
                 bottomPx.floatValue = sBottom + (targetBottom - sBottom) * t
             }
             busy = false
-            if (!blocked) {
+            if (blocked) {
+                topPx.floatValue = (course.periodFrom - 1) * rowPx
+                bottomPx.floatValue = course.periodTo * rowPx
+            } else {
                 onChange(course.copy(periodFrom = newFrom, periodTo = newTo))
+                topPx.floatValue = (newFrom - 1) * rowPx
+                bottomPx.floatValue = newTo * rowPx
             }
         }
     }
