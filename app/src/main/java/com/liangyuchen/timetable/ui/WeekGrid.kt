@@ -222,6 +222,9 @@ fun WeekGrid(
         var previewTo by remember { mutableIntStateOf(1) }
         var accX by remember { mutableFloatStateOf(0f) }
         var accY by remember { mutableFloatStateOf(0f) }
+        var baseFrom by remember { mutableIntStateOf(1) }
+        var baseTo by remember { mutableIntStateOf(1) }
+        var baseDay by remember { mutableIntStateOf(0) }
         val rowPxLocal = with(LocalDensity.current) { rowHeight.toPx() }
         val colPxLocal = with(LocalDensity.current) { metrics.dayCol.toPx() }
 
@@ -390,6 +393,9 @@ fun WeekGrid(
                                             onDragStart = {
                                                 previewId = course.id
                                                 previewDay = course.day
+                                                baseDay = course.day
+                                                baseFrom = course.periodFrom
+                                                baseTo = course.periodTo
                                                 previewFrom = course.periodFrom
                                                 previewTo = course.periodTo
                                                 accX = 0f
@@ -436,6 +442,9 @@ fun WeekGrid(
                                             onResizeStart = { _ ->
                                                 previewId = course.id
                                                 previewDay = course.day
+                                                baseDay = course.day
+                                                baseFrom = course.periodFrom
+                                                baseTo = course.periodTo
                                                 previewFrom = course.periodFrom
                                                 previewTo = course.periodTo
                                                 accY = 0f
@@ -445,11 +454,11 @@ fun WeekGrid(
                                                     accY += dy
                                                     val dRow = Math.round(accY / rowPxLocal)
                                                     if (isTop) {
-                                                        previewFrom = (course.periodFrom + dRow)
-                                                            .coerceIn(1, course.periodTo)
+                                                        previewFrom = (baseFrom + dRow)
+                                                            .coerceIn(1, baseTo)
                                                     } else {
-                                                        previewTo = (course.periodTo + dRow)
-                                                            .coerceIn(course.periodFrom, periods.size)
+                                                        previewTo = (baseTo + dRow)
+                                                            .coerceIn(baseFrom, periods.size)
                                                     }
                                                 }
                                             },
@@ -461,10 +470,7 @@ fun WeekGrid(
                                                             it.periodFrom <= previewTo &&
                                                                 it.periodTo >= previewFrom
                                                         }
-                                                    if (!blocked &&
-                                                        (previewFrom != course.periodFrom ||
-                                                            previewTo != course.periodTo)
-                                                    ) {
+                                                    if (!blocked) {
                                                         onResizeCourse(
                                                             course.id,
                                                             previewFrom,
