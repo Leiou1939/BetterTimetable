@@ -1,5 +1,10 @@
 package com.liangyuchen.timetable.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -353,7 +358,8 @@ fun WeekGrid(
                                             },
                                         ),
                                 ) {
-                                    data.coursesOn(day, shownWeek).forEach { course ->
+                                    val dayCourses = data.coursesOn(day, shownWeek)
+                                    dayCourses.forEach { course ->
                                         CourseBlock(
                                             course = course,
                                             width = metrics.dayCol,
@@ -363,6 +369,7 @@ fun WeekGrid(
                                             editMode = editMode,
                                             dayCount = days,
                                             periodCount = periods.size,
+                                            siblings = dayCourses.filter { it.id != course.id },
                                             onClick = { onCourseClick(course) },
                                             onChange = onCourseChange,
                                         )
@@ -522,6 +529,7 @@ private fun CourseBlock(
     editMode: Boolean,
     dayCount: Int,
     periodCount: Int,
+    siblings: List<Course>,
     onClick: () -> Unit,
     onChange: (Course) -> Unit,
 ) {
@@ -535,26 +543,90 @@ private fun CourseBlock(
     val maxNameLines = (usableHeight / 13.dp).toInt().coerceIn(2, 8)
     val maxRoomLines = ((usableHeight / 13.dp).toInt() / 3).coerceIn(1, 3)
 
-    // 拖动 / 拉伸用像素换算成格子
     val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
     val colPx = with(LocalDensity.current) { width.toPx() }
-    var dragY by remember { mutableStateOf(0f) }
-    var dragX by remember { mutableStateOf(0f) }
+    val scope = rememberCoroutineScope()
 
-    fun commitMove(dy: Float, dx: Float) {
+    // 拖动中的实时偏移；松手后动画滑到吸附位置再提交
+    var dragX by remember(course.id) { mutableStateOf(0f) }
+    var dragY by remember(course.id) { mutableStateOf(0f) }
+    // 拉伸中的实时像素（相对整列的顶部）
+    var resizeFromPx by remember(course.id) { mutableStateOf<Float?>(null) }
+    var resizeToPx by remember(course.id) { mutableStateOf<Float?>(null) }
+
+    fun overlaps(day: Int, from: Int, to: Int, list: List<Course>): Boolean =
+        list.any { it.day == day && it.periodFrom <= to && it.periodTo >= from }
+
+    /** 松手：算出吸附后的目标，被占就弹回原位。 */
+    fun settleMove() {
         if (rowPx <= 0f || colPx <= 0f) return
-        val dRow = Math.round(dy / rowPx)
-        val dCol = Math.round(dx / colPx)
-        if (dRow == 0 && dCol == 0) return
-        val newFrom = (course.periodFrom + dRow).coerceIn(1, (periodCount - span + 1).coerceAtLeast(1))
+        val dRow = Math.round(dragY / rowPx)
+        val dCol = Math.round(dragX / colPx)
+        val newFrom = (course.periodFrom + dRow)
+            .coerceIn(1, (periodCount - span + 1).coerceAtLeast(1))
         val newDay = (course.day + dCol).coerceIn(0, (dayCount - 1).coerceAtLeast(0))
-        onChange(
-            course.copy(
-                day = newDay,
-                periodFrom = newFrom,
-                periodTo = newFrom + span - 1,
-            ),
-        )
+        val blocked = overlaps(newDay, newFrom, newFrom + span - 1, siblings)
+        val targetY = if (blocked) 0f else (newFrom - course.periodFrom) * rowPx
+        val targetX = if (blocked) 0f else (newDay - course.day) * colPx
+        val startY = dragY
+        val startX = dragX
+        scope.launch {
+            animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = tween(170, easing = FastOutSlowInEasing),
+            ) { t, _ ->
+                dragY = startY + (targetY - startY) * t
+                dragX = startX + (targetX - startX) * t
+            }
+            dragY = 0f
+            dragX = 0f
+            if (!blocked) {
+                onChange(
+                    course.copy(
+                        day = newDay,
+                        periodFrom = newFrom,
+                        periodTo = newFrom + span - 1,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun settleResize() {
+        if (rowPx <= 0f) return
+        val fromPx = resizeFromPx
+        val toPx = resizeToPx
+        if (fromPx == null && toPx == null) return
+
+        // 吸附到最近的一条横线
+        val newFrom = if (fromPx != null) {
+            (Math.round(fromPx / rowPx) + 1).coerceIn(1, course.periodTo)
+        } else {
+            course.periodFrom
+        }
+        val newTo = if (toPx != null) {
+            Math.round(toPx / rowPx).coerceIn(newFrom, periodCount)
+        } else {
+            course.periodTo
+        }
+        val blocked = overlaps(course.day, newFrom, newTo, siblings)
+
+        val targetFrom = if (blocked) (course.periodFrom - 1) * rowPx else (newFrom - 1) * rowPx
+        val targetTo = if (blocked) course.periodTo * rowPx else newTo * rowPx
+        val startFrom = fromPx ?: targetFrom
+        val startTo = toPx ?: targetTo
+        scope.launch {
+            animate(0f, 1f, animationSpec = tween(170, easing = FastOutSlowInEasing)) { t, _ ->
+                if (resizeFromPx != null) resizeFromPx = startFrom + (targetFrom - startFrom) * t
+                if (resizeToPx != null) resizeToPx = startTo + (targetTo - startTo) * t
+            }
+            resizeFromPx = null
+            resizeToPx = null
+            if (!blocked) {
+                onChange(course.copy(periodFrom = newFrom, periodTo = newTo))
+            }
+        }
     }
 
     val gesture = if (!editMode) {
@@ -566,9 +638,12 @@ private fun CourseBlock(
             }
             .pointerInput(course.id, rowPx, colPx) {
                 detectDragGesturesAfterLongPress(
-                    onDragStart = { dragX = 0f; dragY = 0f },
-                    onDragEnd = {
-                        commitMove(dragY, dragX)
+                    onDragStart = {
+                        dragX = 0f
+                        dragY = 0f
+                    },
+                    onDragEnd = { settleMove() },
+                    onDragCancel = {
                         dragX = 0f
                         dragY = 0f
                     },
@@ -581,12 +656,30 @@ private fun CourseBlock(
             }
     }
 
+    // 拉伸时的几何：跟手，不吸附，松手才吸附
+    val baseFromPx = (course.periodFrom - 1) * rowPx
+    val baseToPx = course.periodTo * rowPx
+    val liveFromPx = resizeFromPx ?: baseFromPx
+    val liveToPx = resizeToPx ?: baseToPx
+    val liveHeightPx = (liveToPx - liveFromPx).coerceAtLeast(rowPx * 0.6f)
+
     Surface(
         modifier = Modifier
-            .offset(y = rowHeight * (course.periodFrom - 1) + with(LocalDensity.current) { dragY.toDp() })
+            .offset(
+                x = with(LocalDensity.current) { dragX.toDp() },
+                y = with(LocalDensity.current) {
+                    ((if (editMode) liveFromPx else baseFromPx) + dragY).toDp()
+                },
+            )
             .padding(1.dp)
             .width(width - 1.dp)
-            .height(rowHeight * span - 2.dp)
+            .height(
+                if (editMode) {
+                    with(LocalDensity.current) { liveHeightPx.toDp() } - 2.dp
+                } else {
+                    rowHeight * span - 2.dp
+                },
+            )
             .clip(MaterialTheme.shapes.small)
             .then(gesture),
         color = if (course.isDraft) {
@@ -623,7 +716,6 @@ private fun CourseBlock(
                 }
             }
 
-            // 补课标记
             if (course.isMakeup && !course.isDraft) {
                 Text(
                     text = "补",
@@ -641,72 +733,66 @@ private fun CourseBlock(
                 )
             }
 
-            // 编辑模式：上下两个拖动把手，拉长 / 缩短
             if (editMode) {
                 DragHandle(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 2.dp),
+                        .padding(top = 1.dp),
                     color = accent,
-                    onStart = { dragY = 0f },
-                    onDrag = { dy ->
-                        val dRow = Math.round(dy / rowPx)
-                        val newFrom = (course.periodFrom + dRow).coerceIn(1, course.periodTo)
-                        if (newFrom != course.periodFrom) {
-                            onChange(course.copy(periodFrom = newFrom))
-                        }
+                    onStart = {
+                        resizeFromPx = (course.periodFrom - 1) * rowPx
                     },
+                    onDrag = { dy ->
+                        val base = (course.periodFrom - 1) * rowPx
+                        val minPx = 0f
+                        val maxPx = (course.periodTo - 1) * rowPx
+                        resizeFromPx = ((resizeFromPx ?: base) + dy).coerceIn(minPx, maxPx)
+                    },
+                    onEnd = { settleResize() },
                 )
 
                 DragHandle(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 2.dp),
+                        .padding(bottom = 1.dp),
                     color = accent,
-                    onStart = { dragY = 0f },
-                    onDrag = { dy ->
-                        val dRow = Math.round(dy / rowPx)
-                        val newTo = (course.periodTo + dRow)
-                            .coerceIn(course.periodFrom, periodCount)
-                        if (newTo != course.periodTo) {
-                            onChange(course.copy(periodTo = newTo))
-                        }
+                    onStart = {
+                        resizeToPx = course.periodTo * rowPx
                     },
+                    onDrag = { dy ->
+                        val base = course.periodTo * rowPx
+                        val minPx = course.periodFrom * rowPx
+                        val maxPx = periodCount * rowPx
+                        resizeToPx = ((resizeToPx ?: base) + dy).coerceIn(minPx, maxPx)
+                    },
+                    onEnd = { settleResize() },
                 )
             }
         }
     }
 }
 
-/** 课程块上下两端的拖动条。 */
+/** 课程块上下两端的拖动条：连续跟手，松手由调用方吸附。 */
 @Composable
 private fun DragHandle(
     modifier: Modifier,
     color: Color,
     onStart: () -> Unit,
     onDrag: (Float) -> Unit,
+    onEnd: () -> Unit,
 ) {
-    var total by remember { mutableStateOf(0f) }
-    var lastStep by remember { mutableStateOf(0) }
     Box(
         modifier = modifier
-            .width(30.dp)
-            .height(12.dp)
+            .width(44.dp)
+            .height(14.dp)
             .pointerInput(Unit) {
                 detectDragGestures(
-                    onDragStart = {
-                        total = 0f
-                        lastStep = 0
-                        onStart()
-                    },
+                    onDragStart = { onStart() },
+                    onDragEnd = { onEnd() },
+                    onDragCancel = { onEnd() },
                     onDrag = { change, amount ->
                         change.consume()
-                        total += amount.y
-                        val step = Math.round(total / 8f).toInt()
-                        if (step != lastStep) {
-                            onDrag(amount.y * 8f * (step - lastStep))
-                            lastStep = step
-                        }
+                        onDrag(amount.y)
                     },
                 )
             },
@@ -714,9 +800,9 @@ private fun DragHandle(
     ) {
         Box(
             Modifier
-                .width(22.dp)
+                .width(26.dp)
                 .height(3.dp)
-                .background(color.copy(alpha = 0.8f), MaterialTheme.shapes.extraSmall),
+                .background(color.copy(alpha = 0.85f), MaterialTheme.shapes.extraSmall),
         )
     }
 }
