@@ -1,4 +1,4 @@
-﻿package com.liangyuchen.timetable.ui
+package com.liangyuchen.timetable.ui
 
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
