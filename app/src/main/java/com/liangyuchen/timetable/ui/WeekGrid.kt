@@ -159,6 +159,8 @@ fun WeekGrid(
     onCourseClick: (Course) -> Unit,
     editMode: Boolean = false,
     onCourseChange: (Course) -> Unit = {},
+    onMoveCourse: (String, Int, Int, Int) -> Unit = { _, _, _, _ -> },
+    onResizeCourse: (String, Int, Int) -> Unit = { _, _, _ -> },
     onCreateDraft: (Int, Int) -> Unit = { _, _ -> },
     onSelectDay: (Int) -> Unit = {},
     onPreviousWeek: () -> Unit = {},
@@ -377,6 +379,11 @@ fun WeekGrid(
                                 ) {
                                     val dayCourses = data.coursesOn(day, shownWeek)
                                     dayCourses.forEach { course ->
+                                        // 正在拖 / 拉的那一格不在这里画，改由浮层画，
+                                        // 保证同一时刻只会有一个实例，不可能有残影
+                                        if (dragId == course.id || resizeId == course.id) {
+                                            return@forEach
+                                        }
                                         key(course.id) {
                                             CourseBlock(
                                                 course = course,
@@ -421,12 +428,11 @@ fun WeekGrid(
                                                         dragDx = 0f
                                                         dragDy = 0f
                                                         if (!blocked && days > 0) {
-                                                            onCourseChange(
-                                                                course.copy(
-                                                                    day = newDay,
-                                                                    periodFrom = newFrom,
-                                                                    periodTo = newFrom + span - 1,
-                                                                ),
+                                                            onMoveCourse(
+                                                                course.id,
+                                                                newDay,
+                                                                newFrom,
+                                                                newFrom + span - 1,
                                                             )
                                                         }
                                                     }
@@ -464,12 +470,7 @@ fun WeekGrid(
                                                         }
                                                         resizeId = null
                                                         if (!blocked) {
-                                                            onCourseChange(
-                                                                course.copy(
-                                                                    periodFrom = newFrom,
-                                                                    periodTo = newTo,
-                                                                ),
-                                                            )
+                                                            onResizeCourse(course.id, newFrom, newTo)
                                                         }
                                                     }
                                                 },
@@ -479,6 +480,36 @@ fun WeekGrid(
                                     }
                                 }
                             }
+                            // 被拖动的课程：全场唯一的一份，画在浮层上
+                            val floatingId = dragId ?: resizeId
+                            val floating = floatingId?.let { id ->
+                                data.courses.firstOrNull { it.id == id }
+                            }
+                            if (floating != null && floating.day in 0 until days) {
+                                val dayOffset = with(LocalDensity.current) {
+                                    (metrics.dayCol * floating.day).toPx()
+                                }
+                                CourseBlock(
+                                    course = floating,
+                                    width = metrics.dayCol,
+                                    rowHeight = rowHeight,
+                                    nameSize = nameSize,
+                                    roomSize = roomSize,
+                                    editMode = true,
+                                    previewDx = dayOffset + (if (dragId != null) dragDx else 0f),
+                                    previewDy = if (dragId != null) dragDy else 0f,
+                                    previewTop = if (resizeId != null) resizeTop else null,
+                                    previewBottom = if (resizeId != null) resizeBottom else null,
+                                    onMoveStart = {},
+                                    onMove = { _, _ -> },
+                                    onMoveEnd = {},
+                                    onResizeStart = {},
+                                    onResize = { _, _ -> },
+                                    onResizeEnd = {},
+                                    onClick = {},
+                                )
+                            }
+
                             // 当前时间线：只画在「今天」那一列里
                             if (showNowLine && nowTop != null && shownIsCurrent) {
                                 NowLine(

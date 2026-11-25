@@ -123,6 +123,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         update(data.copy(courses = list))
     }
 
+    /** 只改位置：始终从当前数据里取那门课，避免拿到旧对象。 */
+    fun moveCourse(id: String, day: Int, periodFrom: Int, periodTo: Int) {
+        val course = data.courses.firstOrNull { it.id == id } ?: return
+        update(
+            data.copy(
+                courses = data.courses.map {
+                    if (it.id == course.id) {
+                        it.copy(day = day, periodFrom = periodFrom, periodTo = periodTo)
+                    } else {
+                        it
+                    }
+                },
+            ),
+        )
+    }
+
+    /** 只改节次长度，同样从当前数据取。 */
+    fun resizeCourse(id: String, periodFrom: Int, periodTo: Int) {
+        val course = data.courses.firstOrNull { it.id == id } ?: return
+        update(
+            data.copy(
+                courses = data.courses.map {
+                    if (it.id == course.id) it.copy(periodFrom = periodFrom, periodTo = periodTo) else it
+                },
+            ),
+        )
+    }
+
     /** 删除一门课。 */
     fun deleteCourse(id: String) {
         update(data.copy(courses = data.courses.filterNot { it.id == id }))

@@ -444,6 +444,12 @@ fun TimetableScreen(
                     onCourseChange = { updated ->
                         viewModel.upsertCourse(updated)
                     },
+                    onMoveCourse = { id, day, from, to ->
+                        viewModel.moveCourse(id, day, from, to)
+                    },
+                    onResizeCourse = { id, from, to ->
+                        viewModel.resizeCourse(id, from, to)
+                    },
                     onCreateDraft = { day, period ->
                         val draft = Course(
                             id = "draft-" + java.util.UUID.randomUUID(),
