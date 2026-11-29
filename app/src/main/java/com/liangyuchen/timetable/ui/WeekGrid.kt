@@ -1,5 +1,6 @@
 package com.liangyuchen.timetable.ui
 
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.graphicsLayer
@@ -236,6 +237,7 @@ fun WeekGrid(
         var resizingId by remember { mutableStateOf<String?>(null) }
         val editScope = rememberCoroutineScope()
         val rowPxLocal = with(LocalDensity.current) { rowHeight.toPx() }
+        val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
         val colPxLocal = with(LocalDensity.current) { metrics.dayCol.toPx() }
 
         // 课表锁死：不再纵向滚动，行高在 gridMetrics 里按可用高度算好，
@@ -398,10 +400,9 @@ fun WeekGrid(
                                             roomSize = roomSize,
                                             editMode = editMode,
                                             previewing = previewId == course.id,
+                                            hidden = resizingId == course.id,
                                             followX = if (moving && previewId == course.id) accX else 0f,
                                             followY = if (moving && previewId == course.id) accY else 0f,
-                                            liveTop = if (resizingId == course.id) liveTop else null,
-                                            liveBottom = if (resizingId == course.id) liveBottom else null,
                                             onClick = { onCourseClick(course) },
                                             onChange = onCourseChange,
                                             onDragStart = {
@@ -434,7 +435,10 @@ fun WeekGrid(
                                             },
                                             onDragEnd = {
                                                 if (previewId == course.id) {
-                                                    val blocked = dayCourses
+                                                    // 判重要看「目标那一天」，之前用的是出发那天的列表，
+                                                    // 所以拖到别的日子边上会被误判成重叠、直接失败
+                                                    val blocked = data
+                                                        .coursesOn(previewDay, shownWeek)
                                                         .filter { it.id != course.id }
                                                         .any {
                                                             it.periodFrom <= previewTo &&
@@ -538,6 +542,62 @@ fun WeekGrid(
                                     }
                                 }
                             }
+                            // 拉伸中的块：用 Canvas 按真实圆角/描边重画，
+                            // 只重绘、不重排，看起来就是块本身在伸缩
+                            val resizingCourse = resizingId?.let { id ->
+                                data.courses.firstOrNull { it.id == id }
+                            }
+                            if (editMode && resizingCourse != null) {
+                                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                                    val accent = colorFor(resizingCourse.colorKey)
+                                    val x = metrics.dayCol.toPx() * resizingCourse.day + 1f
+                                    val y = liveTop + 1f
+                                    val w = metrics.dayCol.toPx() - 2f
+                                    val h = (liveBottom - liveTop - 2f).coerceAtLeast(4f)
+                                    val radius = androidx.compose.ui.geometry.CornerRadius(
+                                        8.dp.toPx(),
+                                        8.dp.toPx(),
+                                    )
+                                    drawRoundRect(
+                                        color = accent.copy(alpha = 0.16f),
+                                        topLeft = androidx.compose.ui.geometry.Offset(x, y),
+                                        size = androidx.compose.ui.geometry.Size(w, h),
+                                        cornerRadius = radius,
+                                    )
+                                    drawRoundRect(
+                                        color = accent.copy(alpha = 0.55f),
+                                        topLeft = androidx.compose.ui.geometry.Offset(x, y),
+                                        size = androidx.compose.ui.geometry.Size(w, h),
+                                        cornerRadius = radius,
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                            width = 1.dp.toPx(),
+                                        ),
+                                    )
+                                    if (h > 26.dp.toPx()) {
+                                        val layout = textMeasurer.measure(
+                                            text = resizingCourse.name,
+                                            style = androidx.compose.ui.text.TextStyle(
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF11151C),
+                                            ),
+                                            maxLines = 1,
+                                            constraints = androidx.compose.ui.unit.Constraints(
+                                                maxWidth = (w - 8.dp.toPx()).toInt()
+                                                    .coerceAtLeast(1),
+                                            ),
+                                        )
+                                        drawText(
+                                            textLayoutResult = layout,
+                                            topLeft = androidx.compose.ui.geometry.Offset(
+                                                x + 4.dp.toPx(),
+                                                y + 4.dp.toPx(),
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+
                             // 当前时间线：只画在「今天」那一列里
                             if (showNowLine && nowTop != null && shownIsCurrent) {
                                 NowLine(
@@ -690,10 +750,9 @@ private fun CourseBlock(
     roomSize: androidx.compose.ui.unit.TextUnit,
     editMode: Boolean,
     previewing: Boolean,
+    hidden: Boolean,
     followX: Float,
     followY: Float,
-    liveTop: Float?,
-    liveBottom: Float?,
     onClick: () -> Unit,
     onChange: (Course) -> Unit,
     onDragStart: () -> Unit,
@@ -738,20 +797,6 @@ private fun CourseBlock(
             }
     }
 
-    val density = LocalDensity.current
-    val rowPx = with(density) { rowHeight.toPx() }
-    val baseTop = (course.periodFrom - 1) * rowPx
-    val spanPx = (span * rowPx).coerceAtLeast(1f)
-
-    // 拉伸：换算成缩放与位移，全部交给绘制层
-    val resizing = liveTop != null && liveBottom != null
-    val scaleYNow = if (resizing) {
-        ((liveBottom!! - liveTop!!) / spanPx).coerceAtLeast(0.15f)
-    } else {
-        1f
-    }
-    val shiftYNow = if (resizing) liveTop!! - baseTop else 0f
-
     Surface(
         modifier = Modifier
             .offset(y = rowHeight * (course.periodFrom - 1))
@@ -760,9 +805,8 @@ private fun CourseBlock(
             .height(rowHeight * span - 2.dp)
             .graphicsLayer {
                 translationX = followX
-                translationY = shiftYNow + followY
-                scaleY = scaleYNow
-                transformOrigin = TransformOrigin(0f, 0f)
+                translationY = followY
+                alpha = if (hidden) 0f else 1f
             }
             .clip(MaterialTheme.shapes.small)
             .then(gesture),
@@ -780,8 +824,7 @@ private fun CourseBlock(
         Box {
             Column(
                 modifier = Modifier
-                    .padding(horizontal = 2.dp, vertical = 2.dp)
-                    .graphicsLayer { alpha = if (resizing) 0f else 1f },
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
             ) {
                 Text(
                     text = if (course.isDraft) "新课程" else course.name,
