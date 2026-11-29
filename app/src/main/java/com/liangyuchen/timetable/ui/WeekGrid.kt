@@ -1,5 +1,6 @@
 package com.liangyuchen.timetable.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
 import kotlin.math.roundToInt
@@ -226,6 +227,8 @@ fun WeekGrid(
         var baseFrom by remember { mutableIntStateOf(1) }
         var baseTo by remember { mutableIntStateOf(1) }
         var baseDay by remember { mutableIntStateOf(0) }
+        var moving by remember { mutableStateOf(false) }
+        val editScope = rememberCoroutineScope()
         val rowPxLocal = with(LocalDensity.current) { rowHeight.toPx() }
         val colPxLocal = with(LocalDensity.current) { metrics.dayCol.toPx() }
 
@@ -389,10 +392,13 @@ fun WeekGrid(
                                             roomSize = roomSize,
                                             editMode = editMode,
                                             previewing = previewId == course.id,
+                                            followX = if (moving && previewId == course.id) accX else 0f,
+                                            followY = if (moving && previewId == course.id) accY else 0f,
                                             onClick = { onCourseClick(course) },
                                             onChange = onCourseChange,
                                             onDragStart = {
                                                 previewId = course.id
+                                                moving = true
                                                 previewDay = course.day
                                                 baseDay = course.day
                                                 baseFrom = course.periodFrom
@@ -406,12 +412,12 @@ fun WeekGrid(
                                                 if (previewId == course.id) {
                                                     accX += dx
                                                     accY += dy
-                                                    val span = course.periodTo - course.periodFrom + 1
+                                                    val span = baseTo - baseFrom + 1
                                                     val dRow = Math.round(accY / rowPxLocal)
                                                     val dCol = Math.round(accX / colPxLocal)
-                                                    previewDay = (course.day + dCol)
+                                                    previewDay = (baseDay + dCol)
                                                         .coerceIn(0, (days - 1).coerceAtLeast(0))
-                                                    previewFrom = (course.periodFrom + dRow).coerceIn(
+                                                    previewFrom = (baseFrom + dRow).coerceIn(
                                                         1,
                                                         (periods.size - span + 1).coerceAtLeast(1),
                                                     )
@@ -426,18 +432,40 @@ fun WeekGrid(
                                                             it.periodFrom <= previewTo &&
                                                                 it.periodTo >= previewFrom
                                                         }
-                                                    if (!blocked &&
-                                                        (previewDay != course.day ||
-                                                            previewFrom != course.periodFrom)
-                                                    ) {
-                                                        onMoveCourse(
-                                                            course.id,
-                                                            previewDay,
-                                                            previewFrom,
-                                                            previewTo,
-                                                        )
+                                                    // 滑到吸附点再落数据，看起来是「吸过去」
+                                                    val targetX = if (blocked) {
+                                                        0f
+                                                    } else {
+                                                        (previewDay - baseDay) * colPxLocal
                                                     }
-                                                    previewId = null
+                                                    val targetY = if (blocked) {
+                                                        0f
+                                                    } else {
+                                                        (previewFrom - baseFrom) * rowPxLocal
+                                                    }
+                                                    val fromX = accX
+                                                    val fromY = accY
+                                                    editScope.launch {
+                                                        animate(0f, 1f, animationSpec = tween(140)) { t, _ ->
+                                                            accX = fromX + (targetX - fromX) * t
+                                                            accY = fromY + (targetY - fromY) * t
+                                                        }
+                                                        if (!blocked &&
+                                                            (previewDay != baseDay ||
+                                                                previewFrom != baseFrom)
+                                                        ) {
+                                                            onMoveCourse(
+                                                                course.id,
+                                                                previewDay,
+                                                                previewFrom,
+                                                                previewTo,
+                                                            )
+                                                        }
+                                                        accX = 0f
+                                                        accY = 0f
+                                                        previewId = null
+                                                        moving = false
+                                                    }
                                                 }
                                             },
                                             onResizeStart = { _ ->
@@ -663,6 +691,8 @@ private fun CourseBlock(
     roomSize: androidx.compose.ui.unit.TextUnit,
     editMode: Boolean,
     previewing: Boolean,
+    followX: Float,
+    followY: Float,
     onClick: () -> Unit,
     onChange: (Course) -> Unit,
     onDragStart: () -> Unit,
@@ -713,6 +743,11 @@ private fun CourseBlock(
             .padding(1.dp)
             .width(width - 1.dp)
             .height(rowHeight * span - 2.dp)
+            // 跟手只用绘制层平移：不触发重组、不改布局
+            .graphicsLayer {
+                translationX = followX
+                translationY = followY
+            }
             .clip(MaterialTheme.shapes.small)
             .then(gesture),
         color = if (course.isDraft) {
