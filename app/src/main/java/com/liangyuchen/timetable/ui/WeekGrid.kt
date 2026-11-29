@@ -1,5 +1,6 @@
 package com.liangyuchen.timetable.ui
 
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberUpdatedState
@@ -481,7 +482,6 @@ fun WeekGrid(
                                                 baseTo = course.periodTo
                                                 liveTop = (course.periodFrom - 1) * rowPxLocal
                                                 liveBottom = course.periodTo * rowPxLocal
-                                                accY = 0f
                                             },
                                             onResizeDelta = { dy, isTop ->
                                                 if (resizingId == course.id) {
@@ -499,10 +499,10 @@ fun WeekGrid(
                                             },
                                             onResizeEnd = {
                                                 if (resizingId == course.id) {
-                                                    // 吸附到最近横线
                                                     val snapFrom = Math.round(liveTop / rowPxLocal)
                                                     val snapTo = Math.round(liveBottom / rowPxLocal)
-                                                    val newFrom = (snapFrom + 1).coerceIn(1, periods.size)
+                                                    val newFrom = (snapFrom + 1)
+                                                        .coerceIn(1, periods.size)
                                                     val newTo = snapTo.coerceIn(newFrom, periods.size)
                                                     val blocked = dayCourses
                                                         .filter { it.id != course.id }
@@ -523,7 +523,7 @@ fun WeekGrid(
                                                     val fromTop = liveTop
                                                     val fromBottom = liveBottom
                                                     editScope.launch {
-                                                        animate(0f, 1f, animationSpec = tween(120)) { t, _ ->
+                                                        animate(0f, 1f, animationSpec = tween(110)) { t, _ ->
                                                             liveTop = fromTop + (targetTop - fromTop) * t
                                                             liveBottom = fromBottom + (targetBottom - fromBottom) * t
                                                         }
@@ -741,35 +741,28 @@ private fun CourseBlock(
     val density = LocalDensity.current
     val rowPx = with(density) { rowHeight.toPx() }
     val baseTop = (course.periodFrom - 1) * rowPx
-    val baseBottom = course.periodTo * rowPx
-    val topNow = liveTop ?: baseTop
-    val bottomNow = liveBottom ?: baseBottom
+    val spanPx = (span * rowPx).coerceAtLeast(1f)
+
+    // 拉伸：换算成缩放与位移，全部交给绘制层
+    val resizing = liveTop != null && liveBottom != null
+    val scaleYNow = if (resizing) {
+        ((liveBottom!! - liveTop!!) / spanPx).coerceAtLeast(0.15f)
+    } else {
+        1f
+    }
+    val shiftYNow = if (resizing) liveTop!! - baseTop else 0f
 
     Surface(
         modifier = Modifier
-            .offset {
-                IntOffset(
-                    followX.roundToInt(),
-                    (topNow + followY).roundToInt(),
-                )
-            }
+            .offset(y = rowHeight * (course.periodFrom - 1))
             .padding(1.dp)
             .width(width - 1.dp)
-            .layout { measurable, constraints ->
-                val h = (bottomNow - topNow).roundToInt()
-                    .coerceAtLeast((rowPx * 0.35f).roundToInt())
-                // 内容用「初始跨度」的高度测量：拖动时约束不变 → 不重测
-                val measureH = (span * rowPx).roundToInt()
-                    .coerceAtLeast(1)
-                val placeable = measurable.measure(
-                    androidx.compose.ui.unit.Constraints.fixed(constraints.maxWidth, measureH),
-                )
-                layout(constraints.maxWidth, h) { placeable.place(0, 0) }
-            }
-            // 跟手只用绘制层平移：不触发重组、不改布局
+            .height(rowHeight * span - 2.dp)
             .graphicsLayer {
-                translationX = 0f
-                translationY = 0f
+                translationX = followX
+                translationY = shiftYNow + followY
+                scaleY = scaleYNow
+                transformOrigin = TransformOrigin(0f, 0f)
             }
             .clip(MaterialTheme.shapes.small)
             .then(gesture),
@@ -785,7 +778,11 @@ private fun CourseBlock(
         ),
     ) {
         Box {
-            Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)) {
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 2.dp, vertical = 2.dp)
+                    .graphicsLayer { alpha = if (resizing) 0f else 1f },
+            ) {
                 Text(
                     text = if (course.isDraft) "新课程" else course.name,
                     fontSize = nameSize,
