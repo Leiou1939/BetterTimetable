@@ -237,7 +237,6 @@ fun WeekGrid(
         var resizingId by remember { mutableStateOf<String?>(null) }
         val editScope = rememberCoroutineScope()
         val rowPxLocal = with(LocalDensity.current) { rowHeight.toPx() }
-        val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
         val colPxLocal = with(LocalDensity.current) { metrics.dayCol.toPx() }
 
         // 课表锁死：不再纵向滚动，行高在 gridMetrics 里按可用高度算好，
@@ -574,28 +573,6 @@ fun WeekGrid(
                                             width = 1.dp.toPx(),
                                         ),
                                     )
-                                    if (h > 26.dp.toPx()) {
-                                        val layout = textMeasurer.measure(
-                                            text = resizingCourse.name,
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = Color(0xFF11151C),
-                                            ),
-                                            maxLines = 1,
-                                            constraints = androidx.compose.ui.unit.Constraints(
-                                                maxWidth = (w - 8.dp.toPx()).toInt()
-                                                    .coerceAtLeast(1),
-                                            ),
-                                        )
-                                        drawText(
-                                            textLayoutResult = layout,
-                                            topLeft = androidx.compose.ui.geometry.Offset(
-                                                x + 4.dp.toPx(),
-                                                y + 4.dp.toPx(),
-                                            ),
-                                        )
-                                    }
                                 }
                             }
 
