@@ -1,5 +1,6 @@
 package com.liangyuchen.timetable.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.heightIn
@@ -432,6 +433,11 @@ fun TimetableScreen(
                     modifier = Modifier.weight(1f),
                 )
             } else {
+                val editScale by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (editMode) 0.985f else 1f,
+                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                    label = "edit-scale",
+                )
                 WeekGrid(
                     data = data,
                     week = viewModel.week,
@@ -457,8 +463,10 @@ fun TimetableScreen(
                             day = day,
                             periodFrom = period,
                             periodTo = (period + 1).coerceAtMost(data.periods.size),
-                            weeks = (1..data.totalWeeks).toList(),
-                            weekSpec = "1-${data.totalWeeks}",
+                            weeks = listOf(
+                                viewModel.week.coerceIn(1, data.totalWeeks),
+                            ),
+                            weekSpec = "${viewModel.week.coerceIn(1, data.totalWeeks)}",
                             isDraft = true,
                         )
                         viewModel.upsertCourse(draft)
@@ -476,7 +484,12 @@ fun TimetableScreen(
                         viewModel.nextWeek()
                         selectedDay = ScheduleCalc.dayIndexOf(today)
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer {
+                            scaleX = editScale
+                            scaleY = editScale
+                        },
                 )
             }
         }
@@ -486,6 +499,7 @@ fun TimetableScreen(
         CourseEditorDialog(
             course = course,
             totalWeeks = data.totalWeeks,
+            currentWeek = viewModel.week,
             onSave = { updated ->
                 viewModel.upsertCourse(updated.copy(isDraft = false))
                 editingCourse = null
@@ -857,6 +871,7 @@ private fun DayList(
 private fun CourseEditorDialog(
     course: Course,
     totalWeeks: Int,
+    currentWeek: Int,
     onSave: (Course) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -865,7 +880,12 @@ private fun CourseEditorDialog(
     var teacher by remember { mutableStateOf(course.teacher) }
     var room by remember { mutableStateOf(course.room) }
     var weeksText by remember {
-        mutableStateOf(course.weekSpec.ifBlank { "1-$totalWeeks" })
+        // 新建课程先填当前周，老课程用原来的写法
+        mutableStateOf(
+            course.weekSpec.ifBlank {
+                if (course.isDraft) "$currentWeek" else "1-$totalWeeks"
+            },
+        )
     }
     var makeup by remember { mutableStateOf(course.isMakeup) }
     var error by remember { mutableStateOf<String?>(null) }

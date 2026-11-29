@@ -550,10 +550,11 @@ fun WeekGrid(
                             if (editMode && resizingCourse != null) {
                                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                                     val accent = colorFor(resizingCourse.colorKey)
-                                    val x = metrics.dayCol.toPx() * resizingCourse.day + 1f
-                                    val y = liveTop + 1f
-                                    val w = metrics.dayCol.toPx() - 2f
-                                    val h = (liveBottom - liveTop - 2f).coerceAtLeast(4f)
+                                    val inset = 2.dp.toPx()
+                                    val x = metrics.dayCol.toPx() * resizingCourse.day + inset
+                                    val y = liveTop + inset
+                                    val w = (metrics.dayCol.toPx() - inset * 2f).coerceAtLeast(1f)
+                                    val h = (liveBottom - liveTop - inset * 2f).coerceAtLeast(4f)
                                     val radius = androidx.compose.ui.geometry.CornerRadius(
                                         8.dp.toPx(),
                                         8.dp.toPx(),
