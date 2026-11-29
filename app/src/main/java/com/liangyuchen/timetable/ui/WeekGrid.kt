@@ -1,5 +1,6 @@
 package com.liangyuchen.timetable.ui
 
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableIntStateOf
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
@@ -681,21 +682,26 @@ private fun CourseBlock(
     val maxNameLines = (usableHeight / 13.dp).toInt().coerceIn(2, 8)
     val maxRoomLines = ((usableHeight / 13.dp).toInt() / 3).coerceIn(1, 3)
 
+    val currentClick by rememberUpdatedState(onClick)
+    val currentDragStart by rememberUpdatedState(onDragStart)
+    val currentDrag by rememberUpdatedState(onDrag)
+    val currentDragEnd by rememberUpdatedState(onDragEnd)
+
     val gesture = if (!editMode) {
-        Modifier.clickable(onClick = onClick)
+        Modifier.clickable { currentClick() }
     } else {
         Modifier
-            .pointerInput(course.id, course.day, course.periodFrom, course.periodTo) {
-                detectTapGestures(onTap = { onClick() })
+            .pointerInput(course.id) {
+                detectTapGestures(onTap = { currentClick() })
             }
-            .pointerInput(course.id, course.day, course.periodFrom, course.periodTo) {
+            .pointerInput(course.id) {
                 detectDragGesturesAfterLongPress(
-                    onDragStart = { onDragStart() },
-                    onDragEnd = { onDragEnd() },
-                    onDragCancel = { onDragEnd() },
+                    onDragStart = { currentDragStart() },
+                    onDragEnd = { currentDragEnd() },
+                    onDragCancel = { currentDragEnd() },
                     onDrag = { change, amount ->
                         change.consume()
-                        onDrag(amount.x, amount.y)
+                        currentDrag(amount.x, amount.y)
                     },
                 )
             }
@@ -793,18 +799,24 @@ private fun DragHandle(
     onDrag: (Float) -> Unit,
     onEnd: () -> Unit,
 ) {
+    // 回调用 rememberUpdatedState 取最新值；pointerInput 只挂一次，
+    // 手势不会因为重组被重置，也不会一直用旧的 course
+    val currentStart by rememberUpdatedState(onStart)
+    val currentDrag by rememberUpdatedState(onDrag)
+    val currentEnd by rememberUpdatedState(onEnd)
+
     Box(
         modifier = modifier
             .width(56.dp)
             .height(16.dp)
             .pointerInput(Unit) {
                 detectDragGestures(
-                    onDragStart = { onStart() },
-                    onDragEnd = { onEnd() },
-                    onDragCancel = { onEnd() },
+                    onDragStart = { currentStart() },
+                    onDragEnd = { currentEnd() },
+                    onDragCancel = { currentEnd() },
                     onDrag = { change, amount ->
                         change.consume()
-                        onDrag(amount.y)
+                        currentDrag(amount.y)
                     },
                 )
             },
