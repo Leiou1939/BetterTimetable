@@ -470,6 +470,7 @@ object TimetablePdfParser {
         // of a card whose detail wrapped over reappears there as a small cluster
         // with no period marker of its own — that cluster is not a course.
         val cards = ArrayList<ParsedCourse>()
+        var unreadCards = 0
         for ((day, _) in columns) {
             val (lo, hi) = bounds[day]!!
             val picked = ArrayList<Pair<Int, TextRun>>()
@@ -513,8 +514,9 @@ object TimetablePdfParser {
             for (group in groups) {
                 if (group == null) continue
                 val blob = group.joinToString("") { it.second.text }
-                val parsed = parseCard(blob, day) ?: continue
-                cards += parsed
+                val parsed = parseCard(blob, day)
+                if (parsed != null) cards += parsed
+                else if (PERIOD_RE.containsMatchIn(blob)) unreadCards++
             }
         }
 
@@ -569,6 +571,9 @@ object TimetablePdfParser {
             ?.coerceAtLeast(10) ?: 10
 
         val extraWarnings = ArrayList<String>(warnings)
+        if (unreadCards > 0 && merged.isNotEmpty()) {
+            extraWarnings += "有 ${unreadCards} 条课程安排未能识别，请对照原表核对。"
+        }
         if (merged.isEmpty()) {
             extraWarnings += "这张 PDF 里没有解析出任何课程，可能不是课表格式"
         }
@@ -747,7 +752,29 @@ object TimetablePdfParser {
                 groups.add(mutableListOf(item))
             }
         }
-        return groups
+        // 同一星期列的课名可能单独落在上一页末尾，下一页直接从节次开始。
+        // 只拼相邻页的孤立课名，已有节次的课程、页脚和字段不能作为新课名。
+        val result = ArrayList<List<Pair<Int, TextRun>>>()
+        for (group in groups) {
+            val previous = result.lastOrNull()
+            val first = group.first()
+            if (previous != null && previous.last().first + 1 == first.first &&
+                PERIOD_RE.find(first.second.text.trimStart())?.range?.first == 0
+            ) {
+                val title = previous.joinToString("") { it.second.text }.trim()
+                val details = group.joinToString("") { it.second.text }
+                val teachingClass = fieldsFrom(details)["className"]
+                if (title.length in 1..40 && titleFrom(title) == title &&
+                    !PERIOD_RE.containsMatchIn(title) && title.none { it in "/:：;；" } &&
+                    (teachingClass == null || teachingClass.startsWith(title))
+                ) {
+                    result[result.lastIndex] = previous + group
+                    continue
+                }
+            }
+            result += group
+        }
+        return result
     }
 
     /**

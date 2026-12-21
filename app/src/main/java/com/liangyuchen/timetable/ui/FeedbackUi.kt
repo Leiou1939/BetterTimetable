@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.liangyuchen.timetable.ui.PressButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.liangyuchen.timetable.ui.PressTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,7 +125,7 @@ fun FeedbackDialog(
                     }
                 }
             },
-            confirmButton = { Button(onClick = onDismiss) { Text("好") } },
+            confirmButton = { PressButton(onClick = onDismiss) { Text("好") } },
         )
         return
     }
@@ -189,10 +189,10 @@ fun FeedbackDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { submit() }, enabled = !sending) {
+            PressButton(onClick = { submit() }, enabled = !sending) {
                 Text(if (sending) "提交中…" else "提交")
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { PressTextButton(onClick = onDismiss) { Text("取消") } },
     )
 }

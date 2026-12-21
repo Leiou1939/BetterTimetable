@@ -26,7 +26,9 @@ data class UpdateInfo(
     val patchFromSha256: String = "",
     val patchToSha256: String = "",
 ) {
-    val hasPatch: Boolean get() = patchFromSha256.isNotEmpty() && (patchAssetId > 0L || patchUrl.isNotEmpty())
+    val hasPatch: Boolean get() = patchFromSha256.length == 64 && patchToSha256.length == 64 &&
+        (apkSha256.isEmpty() || patchToSha256 == apkSha256) &&
+        patchSize > 0 && (apkSize <= 0 || patchSize < apkSize) && (patchAssetId > 0L || patchUrl.isNotEmpty())
 }
 
 /**
@@ -104,15 +106,15 @@ object UpdateChecker {
         var patchFrom = ""
         var patchTo = ""
         var patchAssetId = 0L
+        var patchUrl = ""
         if (manifestAssetId > 0L || manifestUrl.isNotEmpty()) {
-            val slug = repo(context)
             val manifest = runCatching {
                 val url = if (manifestAssetId > 0L && slug.contains('/')) {
                     "$API/repos/$slug/releases/assets/$manifestAssetId"
                 } else {
                     manifestUrl
                 }
-                JSONObject(httpGet(url))
+                JSONObject(httpGet(url, "application/octet-stream"))
             }.getOrNull()
             if (manifest != null) {
                 apkSha = manifest.optString("apkSha256", "")
@@ -127,6 +129,8 @@ object UpdateChecker {
                 val a = assets.optJSONObject(i) ?: continue
                 if (a.optString("name", "") == patchName) {
                     patchAssetId = a.optLong("id", 0L)
+                    patchUrl = a.optString("browser_download_url", "")
+                    patchSize = a.optLong("size", patchSize)
                     break
                 }
             }
@@ -143,7 +147,7 @@ object UpdateChecker {
             publishedAt = obj.optString("published_at", ""),
             htmlUrl = obj.optString("html_url", ""),
             apkSha256 = apkSha,
-            patchUrl = "",
+            patchUrl = patchUrl,
             patchAssetId = patchAssetId,
             patchSize = patchSize,
             patchFromSha256 = patchFrom,
@@ -180,8 +184,8 @@ object UpdateChecker {
         for (candidate in candidates) {
             try {
                 fetchTo(candidate, expectedSize, target, onProgress)
-                if (target.length() > 0) return target
-                lastError = IllegalStateException("下载到的文件是空的")
+                if (target.length() > 0 && (expectedSize <= 0 || target.length() == expectedSize)) return target
+                lastError = IllegalStateException("下载到的文件不完整")
             } catch (t: Throwable) {
                 lastError = t
             }
@@ -239,10 +243,10 @@ object UpdateChecker {
     ): File {
         val dir = File(context.cacheDir, "update").apply { mkdirs() }
         val target = File(dir, "timetable-${info.tag}.apk")
-        // 这个版本已经下过就用本地的，不重复下载
-        if (target.exists() && target.length() >= 100_000L &&
-            (info.apkSize <= 0L || target.length() == info.apkSize)
-        ) {
+        fun validApk(): Boolean = target.isFile && target.length() >= 100_000L &&
+            (info.apkSize <= 0 || target.length() == info.apkSize) &&
+            (info.apkSha256.isEmpty() || BsPatch.sha256(target) == info.apkSha256)
+        if (validApk()) {
             onProgress(target.length(), target.length())
             return target
         }
@@ -263,8 +267,8 @@ object UpdateChecker {
         for (url in candidates) {
             try {
                 fetchTo(url, info.apkSize, target, onProgress)
-                if (target.length() >= 100_000L) return target
-                lastError = IllegalStateException("下载到的文件不完整")
+                if (validApk()) return target
+                lastError = IllegalStateException("安装包大小或校验值不匹配")
             } catch (t: Throwable) {
                 lastError = t
             }
@@ -312,12 +316,12 @@ object UpdateChecker {
         }
     }
 
-    private fun httpGet(url: String): String {
+    private fun httpGet(url: String, accept: String = "application/vnd.github+json"): String {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 12_000
             readTimeout = 20_000
             setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("Accept", accept)
         }
         try {
             val code = conn.responseCode

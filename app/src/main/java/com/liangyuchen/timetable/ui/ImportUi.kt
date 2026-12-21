@@ -21,8 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
+import com.liangyuchen.timetable.ui.PressTextButton
+import com.liangyuchen.timetable.ui.PressButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +58,7 @@ fun ImportProgressDialog() {
 fun ImportErrorDialog(message: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { Button(onClick = onDismiss) { Text("知道了") } },
+        confirmButton = { PressButton(onClick = onDismiss) { Text("知道了") } },
         title = { Text("导入失败", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) },
         text = { Text(message, fontSize = 13.sp) },
     )
@@ -80,7 +80,7 @@ fun ImportPreviewDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text("解析到 ${parsed.courses.size} 门课", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("解析到 ${parsed.courses.size} 条课程安排", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     text = buildString {
                         append("${parsed.sourcePages} 页")
@@ -125,10 +125,10 @@ fun ImportPreviewDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm) { Text("导入这张课表") }
+            PressButton(onClick = onConfirm) { Text("导入这张课表") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            PressTextButton(onClick = onDismiss) { Text("取消") }
         },
     )
 }
@@ -245,6 +245,6 @@ fun SchoolPickerDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { PressTextButton(onClick = onDismiss) { Text("取消") } },
     )
 }

@@ -1,6 +1,8 @@
 package com.liangyuchen.timetable.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +34,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** 提示条固定高度：常驻，所以高度不随内容变。 */
-internal val NEXT_BANNER_HEIGHT = 34.dp
+internal val NEXT_BANNER_HEIGHT = 40.dp
 
 internal data class NextClass(
     val course: Course,
@@ -129,7 +131,7 @@ fun NextClassBanner(
         }
     }
     val now = remember(tick) { LocalTime.now() }
-    val next = remember(today, tick) { nearestClass(data, today, now) }
+    val next = remember(data, today, tick) { nearestClass(data, today, now) }
 
     val inProgress = next != null && next.date == today && now >= next.start && now < next.end
     val accent = next?.let { colorFor(it.course.colorKey) }
@@ -138,16 +140,18 @@ fun NextClassBanner(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 2.dp)
             .height(NEXT_BANNER_HEIGHT)
+            .clip(MaterialTheme.shapes.medium)
             .background(accent.copy(alpha = 0.10f))
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .width(3.dp)
-                .fillMaxHeight()
-                .background(accent),
+                .width(4.dp)
+                .height(22.dp)
+                .background(accent, CircleShape),
         )
         Spacer(Modifier.width(6.dp))
         if (next == null) {
@@ -166,30 +170,21 @@ fun NextClassBanner(
                 else -> dayLabel(next.date, today)
             },
             fontSize = 10.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = accent,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = next.course.name,
+            modifier = Modifier.weight(1f),
+            text = next.course.name + next.course.room.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        // 教室紧跟在科目后面
-        if (next.course.room.isNotEmpty()) {
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = "@" + next.course.room,
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = when {
                 inProgress -> untilEndText(next.end, now)

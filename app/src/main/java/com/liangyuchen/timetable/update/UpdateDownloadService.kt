@@ -55,6 +55,12 @@ class UpdateDownloadService : Service() {
             apkAssetId = intent.getLongExtra(EXTRA_ASSET_ID, 0L),
             apkSize = intent.getLongExtra(EXTRA_SIZE, 0L),
             publishedAt = "",
+            apkSha256 = intent.getStringExtra("apkSha256") ?: "",
+            patchFromSha256 = intent.getStringExtra("patchFromSha256") ?: "",
+            patchToSha256 = intent.getStringExtra("patchToSha256") ?: "",
+            patchUrl = intent.getStringExtra("patchUrl") ?: "",
+            patchAssetId = intent.getLongExtra("patchAssetId", 0L),
+            patchSize = intent.getLongExtra("patchSize", 0L),
             htmlUrl = intent.getStringExtra(EXTRA_HTML) ?: "",
         )
 
@@ -90,8 +96,6 @@ class UpdateDownloadService : Service() {
                         lastTime = now
                         lastBytes = done
                         notify(progressNotification(pct, done, total, speed))
-                    } else {
-                        notify(progressNotification(pct, done, total))
                     }
                 }
                 onCompleted(apk, info)
@@ -323,6 +327,12 @@ class UpdateDownloadService : Service() {
                 putExtra(EXTRA_ASSET_ID, info.apkAssetId)
                 putExtra(EXTRA_SIZE, info.apkSize)
                 putExtra(EXTRA_VERSION_CODE, info.versionCode)
+                putExtra("apkSha256", info.apkSha256)
+                putExtra("patchFromSha256", info.patchFromSha256)
+                putExtra("patchToSha256", info.patchToSha256)
+                putExtra("patchUrl", info.patchUrl)
+                putExtra("patchAssetId", info.patchAssetId)
+                putExtra("patchSize", info.patchSize)
                 putExtra(EXTRA_HTML, info.htmlUrl)
             }
             ContextCompat.startForegroundService(context, intent)

@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.liangyuchen.timetable.ui.PressButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.liangyuchen.timetable.ui.PressOutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.liangyuchen.timetable.ui.PressTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -133,7 +133,7 @@ fun SchoolRequestDialog(
                     }
                 }
             },
-            confirmButton = { Button(onClick = onDismiss) { Text("好") } },
+            confirmButton = { PressButton(onClick = onDismiss) { Text("好") } },
         )
         return
     }
@@ -169,7 +169,7 @@ fun SchoolRequestDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) {
+                    PressOutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) {
                         Text("选择课表文件", fontSize = 12.sp)
                     }
                     if (fileName.isNotBlank()) {
@@ -198,7 +198,7 @@ fun SchoolRequestDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { submit() }, enabled = !sending) {
+            PressButton(onClick = { submit() }, enabled = !sending) {
                 Text(
                     when {
                         sending -> "提交中…"
@@ -208,7 +208,7 @@ fun SchoolRequestDialog(
                 )
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { PressTextButton(onClick = onDismiss) { Text("取消") } },
     )
 }
 

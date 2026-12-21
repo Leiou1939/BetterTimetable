@@ -18,7 +18,12 @@ import androidx.compose.animation.core.animate
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,6 +32,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -110,16 +117,16 @@ private val DAY_COL_MIN = 34.dp
 
 /** 每门课一个稳定配色（同名课程同色）。 */
 private val COURSE_COLORS = listOf(
-    Color(0xFF2C6BE4),
-    Color(0xFF0E8E7A),
-    Color(0xFFE07B39),
-    Color(0xFF8B5CF6),
-    Color(0xFFDB2777),
-    Color(0xFF0891B2),
-    Color(0xFF65A30D),
-    Color(0xFFB45309),
-    Color(0xFF7C3AED),
-    Color(0xFFDC2626),
+    Color(0xFF3563A5),
+    Color(0xFF17756A),
+    Color(0xFFA65C2A),
+    Color(0xFF7854A5),
+    Color(0xFFA94170),
+    Color(0xFF237A95),
+    Color(0xFF587C36),
+    Color(0xFF92601F),
+    Color(0xFF6757AD),
+    Color(0xFFAF4D51),
 )
 
 fun colorFor(key: String): Color {
@@ -133,10 +140,11 @@ fun colorFor(key: String): Color {
 internal data class GridMetrics(
     val timeCol: Dp,
     val dayCol: Dp,
+    val days: Int = 7,
+    val fits: Boolean = true,
 ) {
-    /** 7 天是否一屏放下；放不下时退化为横向滚动。 */
-    val fits: Boolean get() = dayCol >= DAY_COL_MIN
-    val gridWidth: Dp get() = dayCol * 7
+    /** 当前显示的全部日列宽度。 */
+    val gridWidth: Dp get() = dayCol * days
 }
 
 internal fun gridMetrics(available: Dp, days: Int = 7): GridMetrics {
@@ -146,6 +154,8 @@ internal fun gridMetrics(available: Dp, days: Int = 7): GridMetrics {
         timeCol = timeCol,
         // 屏幕极窄时不再压缩，改为横向滚动，避免文字完全不可读
         dayCol = if (raw < DAY_COL_MIN) DAY_COL_MIN else raw,
+        days = days.coerceAtLeast(1),
+        fits = raw >= DAY_COL_MIN,
     )
 }
 
@@ -166,6 +176,7 @@ fun WeekGrid(
     onCourseChange: (Course) -> Unit = {},
     onMoveCourse: (String, Int, Int, Int) -> Unit = { _, _, _, _ -> },
     onResizeCourse: (String, Int, Int) -> Unit = { _, _, _ -> },
+    onBlocked: (Course) -> Unit = {},
     onCreateDraft: (Int, Int) -> Unit = { _, _ -> },
     onSelectDay: (Int) -> Unit = {},
     onPreviousWeek: () -> Unit = {},
@@ -188,8 +199,7 @@ fun WeekGrid(
     BoxWithConstraints(modifier = modifier) {
         val days = data.dayCount.coerceIn(1, 7)
         val metrics = gridMetrics(maxWidth, days)
-        // 纵向也自适应：把可用高度均分给各节次，避免表格下方留出空白。
-        // 屏幕比「62dp 表头 + 10×51dp」矮时保持最小行高并允许滚动。
+        // 纵向自适应；屏幕较矮时保持最小行高并允许滚动。
         val rowHeight = rowHeightFor(maxHeight, periods.size)
         // 节次少（如沈阳工程学院只有 5 个大节）时，行高上限之外剩余的高度
         // 交给表头吸收，避免表格下方又空出一块。
@@ -235,47 +245,70 @@ fun WeekGrid(
         var liveTop by remember { mutableFloatStateOf(0f) }
         var liveBottom by remember { mutableFloatStateOf(0f) }
         var resizingId by remember { mutableStateOf<String?>(null) }
+        var snapFrom by remember { mutableIntStateOf(1) }
+        var snapTo by remember { mutableIntStateOf(1) }
+        var draggingTop by remember { mutableStateOf(false) }
+        var settling by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+        val view = LocalView.current
+        val label = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = android.graphics.Paint.Align.CENTER
+            isFakeBoldText = true
+        } }
         val editScope = rememberCoroutineScope()
         val rowPxLocal = with(LocalDensity.current) { rowHeight.toPx() }
+        LaunchedEffect(editMode, week, rowPxLocal) {
+            settling?.cancel()
+            resizingId = null
+        }
         val colPxLocal = with(LocalDensity.current) { metrics.dayCol.toPx() }
 
-        // 课表锁死：不再纵向滚动，行高在 gridMetrics 里按可用高度算好，
-        // 整张表正好填满一屏（屏太矮时会被裁掉，而不是让用户上下滑）。
+        // 普通屏幕均分行高，小屏或节次过多时允许纵向滚动，避免底部课程被截断。
+        val totalHeight = headerHeight + gridHeight
+        val verticalOverflow = totalHeight > maxHeight
+        val vScroll = rememberScrollState()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(),
+                .then(if (verticalOverflow) Modifier.verticalScroll(vScroll) else Modifier)
+                .height(totalHeight),
         ) {
             // 左列：节次 + 上下课时间（永远不横向滚动）
             Column(
                 modifier = Modifier
                     .width(metrics.timeCol)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(MaterialTheme.colorScheme.background),
             ) {
-                Spacer(Modifier.height(headerHeight))
+                Box(Modifier.fillMaxWidth().height(headerHeight), contentAlignment = Alignment.Center) {
+                    Text("${ScheduleCalc.mondayOfWeek(data, week).monthValue}月", fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 periods.forEach { period ->
                     Column(
                         modifier = Modifier
                             .height(rowHeight)
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
+                            .padding(vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                     ) {
                         Text(
                             text = period.index.toString(),
                             fontSize = if (narrow) 10.sp else 11.sp,
+                            lineHeight = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             text = period.start,
                             fontSize = timeSize,
+                            lineHeight = timeSize * 1.25f,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                         )
                         Text(
                             text = period.end,
                             fontSize = timeSize,
+                            lineHeight = timeSize * 1.25f,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             maxLines = 1,
                         )
@@ -319,7 +352,7 @@ fun WeekGrid(
                 },
                 label = "week-area",
                 modifier = Modifier
-                    .width(metrics.gridWidth)
+                    .weight(1f)
                     .clipToBounds(),
             ) { shownWeek ->
                 val shownMonday = ScheduleCalc.mondayOfWeek(data, shownWeek)
@@ -352,7 +385,7 @@ fun WeekGrid(
                                 .height(gridHeight),
                         ) {
                             DrawGridLines(periods.size, gridHeight, metrics.gridWidth, rowHeight)
-                            // 编辑模式下，点空白处就在那里放一个占位格子
+                            // 编辑模式下，点空白处打开新建表单
                             val tapColPx = with(LocalDensity.current) { metrics.dayCol.toPx() }
                             val tapRowPx = with(LocalDensity.current) { rowHeight.toPx() }
                             if (editMode) {
@@ -404,7 +437,18 @@ fun WeekGrid(
                                             followY = if (moving && previewId == course.id) accY else 0f,
                                             onClick = { onCourseClick(course) },
                                             onChange = onCourseChange,
+                                            onGestureCancel = {
+                                                if (previewId == course.id) {
+                                                    previewId = null
+                                                    moving = false
+                                                    accX = 0f
+                                                    accY = 0f
+                                                }
+                                                if (resizingId == course.id) resizingId = null
+                                            },
                                             onDragStart = {
+                                                settling?.cancel()
+                                                resizingId = null
                                                 previewId = course.id
                                                 moving = true
                                                 previewDay = course.day
@@ -434,15 +478,13 @@ fun WeekGrid(
                                             },
                                             onDragEnd = {
                                                 if (previewId == course.id) {
-                                                    // 判重要看「目标那一天」，之前用的是出发那天的列表，
-                                                    // 所以拖到别的日子边上会被误判成重叠、直接失败
-                                                    val blocked = data
-                                                        .coursesOn(previewDay, shownWeek)
-                                                        .filter { it.id != course.id }
-                                                        .any {
-                                                            it.periodFrom <= previewTo &&
-                                                                it.periodTo >= previewFrom
-                                                        }
+                                                    val other = data.conflict(course.copy(
+                                                        day = previewDay, periodFrom = previewFrom, periodTo = previewTo,
+                                                    ))
+                                                    val blocked = other != null
+                                                    if (other != null && (previewDay != baseDay || previewFrom != baseFrom)) {
+                                                        onBlocked(other)
+                                                    }
                                                     // 滑到吸附点再落数据，看起来是「吸过去」
                                                     val targetX = if (blocked) {
                                                         0f
@@ -479,59 +521,71 @@ fun WeekGrid(
                                                     }
                                                 }
                                             },
-                                            onResizeStart = { _ ->
+                                            onResizeStart = resize@{ top ->
+                                                if (moving) return@resize
+                                                settling?.cancel()
+                                                draggingTop = top
                                                 resizingId = course.id
-                                                baseFrom = course.periodFrom
-                                                baseTo = course.periodTo
-                                                liveTop = (course.periodFrom - 1) * rowPxLocal
-                                                liveBottom = course.periodTo * rowPxLocal
+                                                snapFrom = course.periodFrom
+                                                snapTo = course.periodTo
+                                                liveTop = (snapFrom - 1) * rowPxLocal
+                                                liveBottom = snapTo * rowPxLocal
                                             },
                                             onResizeDelta = { dy, isTop ->
                                                 if (resizingId == course.id) {
+                                                    val old = if (isTop) snapFrom else snapTo
                                                     if (isTop) {
-                                                        liveTop = (liveTop + dy)
-                                                            .coerceIn(0f, liveBottom - rowPxLocal * 0.35f)
+                                                        liveTop = (liveTop + dy).coerceIn(
+                                                            0f, (course.periodTo - 1) * rowPxLocal,
+                                                        )
+                                                        snapFrom = snapPeriod(liveTop / rowPxLocal + 1, old)
+                                                            .coerceIn(1, course.periodTo)
                                                     } else {
-                                                        liveBottom = (liveBottom + dy)
-                                                            .coerceIn(
-                                                                liveTop + rowPxLocal * 0.35f,
-                                                                periods.size * rowPxLocal,
-                                                            )
+                                                        liveBottom = (liveBottom + dy).coerceIn(
+                                                            course.periodFrom * rowPxLocal, periods.size * rowPxLocal,
+                                                        )
+                                                        snapTo = snapPeriod(liveBottom / rowPxLocal, old)
+                                                            .coerceIn(course.periodFrom, periods.size)
+                                                    }
+                                                    if (old != (if (isTop) snapFrom else snapTo)) {
+                                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                                     }
                                                 }
                                             },
                                             onResizeEnd = {
                                                 if (resizingId == course.id) {
-                                                    val snapFrom = Math.round(liveTop / rowPxLocal)
-                                                    val snapTo = Math.round(liveBottom / rowPxLocal)
-                                                    val newFrom = (snapFrom + 1)
-                                                        .coerceIn(1, periods.size)
-                                                    val newTo = snapTo.coerceIn(newFrom, periods.size)
-                                                    val blocked = dayCourses
-                                                        .filter { it.id != course.id }
-                                                        .any {
-                                                            it.periodFrom <= newTo &&
-                                                                it.periodTo >= newFrom
-                                                        }
+                                                    val newFrom = snapFrom
+                                                    val newTo = snapTo
+                                                    val changed = newFrom != course.periodFrom || newTo != course.periodTo
+                                                    val other = data.conflict(course.copy(
+                                                        periodFrom = newFrom, periodTo = newTo,
+                                                    ))
+                                                    val blocked = other != null
+                                                    if (other != null && changed) {
+                                                        onBlocked(other)
+                                                    }
                                                     val targetTop = if (blocked) {
-                                                        (baseFrom - 1) * rowPxLocal
+                                                        (course.periodFrom - 1) * rowPxLocal
                                                     } else {
                                                         (newFrom - 1) * rowPxLocal
                                                     }
                                                     val targetBottom = if (blocked) {
-                                                        baseTo * rowPxLocal
+                                                        course.periodTo * rowPxLocal
                                                     } else {
                                                         newTo * rowPxLocal
                                                     }
                                                     val fromTop = liveTop
                                                     val fromBottom = liveBottom
-                                                    editScope.launch {
-                                                        animate(0f, 1f, animationSpec = tween(110)) { t, _ ->
+                                                    if (blocked) {
+                                                        snapFrom = course.periodFrom
+                                                        snapTo = course.periodTo
+                                                    } else if (changed) {
+                                                        onResizeCourse(course.id, newFrom, newTo)
+                                                    }
+                                                    settling = editScope.launch {
+                                                        animate(0f, 1f, animationSpec = tween(95)) { t, _ ->
                                                             liveTop = fromTop + (targetTop - fromTop) * t
                                                             liveBottom = fromBottom + (targetBottom - fromBottom) * t
-                                                        }
-                                                        if (!blocked) {
-                                                            onResizeCourse(course.id, newFrom, newTo)
                                                         }
                                                         resizingId = null
                                                     }
@@ -549,7 +603,7 @@ fun WeekGrid(
                             if (editMode && resizingCourse != null) {
                                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                                     val accent = colorFor(resizingCourse.colorKey)
-                                    val inset = 2.dp.toPx()
+                                    val inset = 1.dp.toPx()
                                     val x = metrics.dayCol.toPx() * resizingCourse.day + inset
                                     val y = liveTop + inset
                                     val w = (metrics.dayCol.toPx() - inset * 2f).coerceAtLeast(1f)
@@ -559,13 +613,13 @@ fun WeekGrid(
                                         8.dp.toPx(),
                                     )
                                     drawRoundRect(
-                                        color = accent.copy(alpha = 0.16f),
+                                        color = lerp(Color.White, accent, 0.15f),
                                         topLeft = androidx.compose.ui.geometry.Offset(x, y),
                                         size = androidx.compose.ui.geometry.Size(w, h),
                                         cornerRadius = radius,
                                     )
                                     drawRoundRect(
-                                        color = accent.copy(alpha = 0.55f),
+                                        color = accent.copy(alpha = 0.28f),
                                         topLeft = androidx.compose.ui.geometry.Offset(x, y),
                                         size = androidx.compose.ui.geometry.Size(w, h),
                                         cornerRadius = radius,
@@ -573,6 +627,15 @@ fun WeekGrid(
                                             width = 1.dp.toPx(),
                                         ),
                                     )
+                                    val edge = if (draggingTop) y + 5.dp.toPx() else y + h - 5.dp.toPx()
+                                    drawLine(accent, Offset(x + w * .25f, edge), Offset(x + w * .75f, edge),
+                                        3.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                                    label.color = accent.toArgb()
+                                    val range = if (snapFrom == snapTo) "第${snapFrom}节" else "$snapFrom–${snapTo}节"
+                                    label.textSize = 12.sp.toPx()
+                                    label.textSize *= minOf(1f, w * .9f / label.measureText(range))
+                                    drawContext.canvas.nativeCanvas.drawText(range, x + w / 2,
+                                        y + h / 2 - (label.ascent() + label.descent()) / 2, label)
                                 }
                             }
 
@@ -629,8 +692,8 @@ private fun NowLine(dayIndex: Int, top: Dp, dayCol: Dp) {
 
 @Composable
 private fun DrawGridLines(periodCount: Int, gridHeight: Dp, gridWidth: Dp, rowHeight: Dp) {
-    val thin = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-    val thick = MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+    val thin = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    val thick = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
     Box(
         modifier = Modifier
             .width(gridWidth)
@@ -642,7 +705,7 @@ private fun DrawGridLines(periodCount: Int, gridHeight: Dp, gridWidth: Dp, rowHe
                 modifier = Modifier
                     .offset(y = rowHeight * p)
                     .width(gridWidth)
-                    .height(if (isSectionStart) 2.dp else GRID_LINE_WIDTH)
+                    .height(if (isSectionStart) 1.5.dp else GRID_LINE_WIDTH)
                     .background(if (isSectionStart) thick else thin),
             )
         }
@@ -670,12 +733,12 @@ private fun DayHeaderRow(
             val isToday = date == today
             val isSelected = day == selectedDay
             val bg = when {
-                isSelected -> MaterialTheme.colorScheme.primary
-                isToday -> MaterialTheme.colorScheme.primaryContainer
+                isSelected -> MaterialTheme.colorScheme.primaryContainer
+                isToday -> MaterialTheme.colorScheme.surfaceVariant
                 else -> MaterialTheme.colorScheme.surface
             }
             val fg = when {
-                isSelected -> MaterialTheme.colorScheme.onPrimary
+                isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
                 isToday -> MaterialTheme.colorScheme.onPrimaryContainer
                 else -> MaterialTheme.colorScheme.onSurface
             }
@@ -684,11 +747,13 @@ private fun DayHeaderRow(
                 modifier = Modifier
                     .width(dayCol)
                     .height(headerHeight)
+                    .padding(horizontal = 1.dp, vertical = 2.dp)
+                    .clip(MaterialTheme.shapes.small)
                     .background(bg)
                     .clickable { onSelectDay(day) },   // 点表头即可切到日视图
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
-                Spacer(Modifier.height(if (headerHeight < HEADER_HEIGHT) 2.dp else 4.dp))
                 // 三行显式给行高：否则会继承主题行高，「N 节」被挤出表头
                 Text(
                     text = ScheduleCalc.weekdayShortByIndex(day).removePrefix("周"),
@@ -697,17 +762,25 @@ private fun DayHeaderRow(
                     color = fg.copy(alpha = 0.85f),
                     maxLines = 1,
                 )
-                Text(
-                    text = date.dayOfMonth.toString(),
-                    fontSize = dateSize,
-                    lineHeight = dateSize * 1.02f,
-                    fontWeight = if (isToday || isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = fg,
-                    maxLines = 1,
-                )
+                Box(
+                    modifier = Modifier
+                        .padding(vertical = 1.dp)
+                        .width(24.dp)
+                        .height(22.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = date.dayOfMonth.toString(),
+                        fontSize = dateSize,
+                        lineHeight = dateSize * 1.05f,
+                        fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = fg,
+                        maxLines = 1,
+                    )
+                }
                 // 当天的课程门数（一门跨两节的课算一门）
                 Text(
-                    text = if (count == 0) " " else "$count 节",
+                    text = if (count == 0) " " else "${count}门",
                     fontSize = countSize,
                     lineHeight = countSize * 1.05f,
                     color = fg.copy(alpha = 0.75f),
@@ -735,6 +808,7 @@ private fun CourseBlock(
     onChange: (Course) -> Unit,
     onDragStart: () -> Unit,
     onDrag: (Float, Float) -> Unit,
+    onGestureCancel: () -> Unit,
     onDragEnd: () -> Unit,
     onResizeStart: (Boolean) -> Unit,
     onResizeDelta: (Float, Boolean) -> Unit,
@@ -753,6 +827,7 @@ private fun CourseBlock(
     val currentClick by rememberUpdatedState(onClick)
     val currentDragStart by rememberUpdatedState(onDragStart)
     val currentDrag by rememberUpdatedState(onDrag)
+    val currentCancel by rememberUpdatedState(onGestureCancel)
     val currentDragEnd by rememberUpdatedState(onDragEnd)
 
     val gesture = if (!editMode) {
@@ -766,7 +841,7 @@ private fun CourseBlock(
                 detectDragGesturesAfterLongPress(
                     onDragStart = { currentDragStart() },
                     onDragEnd = { currentDragEnd() },
-                    onDragCancel = { currentDragEnd() },
+                    onDragCancel = { currentCancel() },
                     onDrag = { change, amount ->
                         change.consume()
                         currentDrag(amount.x, amount.y)
@@ -779,46 +854,50 @@ private fun CourseBlock(
         modifier = Modifier
             .offset(y = rowHeight * (course.periodFrom - 1))
             .padding(1.dp)
-            .width(width - 1.dp)
+            .width(width - 2.dp)
             .height(rowHeight * span - 2.dp)
             .graphicsLayer {
                 translationX = followX
                 translationY = followY
                 alpha = if (hidden) 0f else 1f
             }
-            .clip(MaterialTheme.shapes.small)
+            .clip(RoundedCornerShape(8.dp))
             .then(gesture),
         color = if (course.isDraft) {
             MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
         } else {
-            accent.copy(alpha = 0.16f)
+            lerp(Color.White, accent, 0.15f)
         },
-        shape = MaterialTheme.shapes.small,
+        shape = RoundedCornerShape(8.dp),
         border = BorderStroke(
             if (course.isDraft) 2.dp else 1.dp,
-            if (course.isDraft) accent.copy(alpha = 0.5f) else accent.copy(alpha = 0.55f),
+            if (course.isDraft) accent.copy(alpha = 0.5f) else accent.copy(alpha = 0.28f),
         ),
     ) {
         Box {
+            if (!editMode) {
+                Box(Modifier.fillMaxWidth().height(2.dp).background(accent.copy(alpha = 0.78f)))
+            }
             Column(
                 modifier = Modifier
-                    .padding(horizontal = 2.dp, vertical = 2.dp),
+                    .fillMaxWidth()
+                    .padding(horizontal = 3.dp, vertical = if (editMode) 13.dp else 4.dp),
             ) {
                 Text(
                     text = if (course.isDraft) "新课程" else course.name,
                     fontSize = nameSize,
                     lineHeight = nameSize * 1.2f,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = lerp(accent, MaterialTheme.colorScheme.onSurface, 0.5f),
                     maxLines = if (editMode) 1 else maxNameLines,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!editMode && course.room.isNotEmpty()) {
                     Text(
-                        text = "@" + course.room,
+                        text = course.room,
                         fontSize = roomSize,
                         lineHeight = roomSize * 1.2f,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = lerp(accent, MaterialTheme.colorScheme.onSurfaceVariant, 0.55f),
                         maxLines = maxRoomLines,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -846,19 +925,25 @@ private fun CourseBlock(
                 DragHandle(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
+                        .height(if (span == 1) 13.dp else 18.dp)
                         .padding(top = 1.dp),
                     color = accent,
+                    onTap = { currentClick() },
                     onStart = { onResizeStart(true) },
                     onDrag = { dy -> onResizeDelta(dy, true) },
+                    onCancel = onGestureCancel,
                     onEnd = { onResizeEnd() },
                 )
                 DragHandle(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .height(if (span == 1) 13.dp else 18.dp)
                         .padding(bottom = 1.dp),
                     color = accent,
+                    onTap = { currentClick() },
                     onStart = { onResizeStart(false) },
                     onDrag = { dy -> onResizeDelta(dy, false) },
+                    onCancel = onGestureCancel,
                     onEnd = { onResizeEnd() },
                 )
             }
@@ -871,30 +956,62 @@ private fun CourseBlock(
 private fun DragHandle(
     modifier: Modifier,
     color: Color,
+    onTap: () -> Unit,
     onStart: () -> Unit,
     onDrag: (Float) -> Unit,
+    onCancel: () -> Unit,
     onEnd: () -> Unit,
 ) {
     // 回调用 rememberUpdatedState 取最新值；pointerInput 只挂一次，
     // 手势不会因为重组被重置，也不会一直用旧的 course
+    val currentTap by rememberUpdatedState(onTap)
     val currentStart by rememberUpdatedState(onStart)
     val currentDrag by rememberUpdatedState(onDrag)
+    val currentCancel by rememberUpdatedState(onCancel)
     val currentEnd by rememberUpdatedState(onEnd)
 
     Box(
         modifier = modifier
             .width(56.dp)
-            .height(16.dp)
             .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { currentStart() },
-                    onDragEnd = { currentEnd() },
-                    onDragCancel = { currentEnd() },
-                    onDrag = { change, amount ->
-                        change.consume()
-                        currentDrag(amount.y)
-                    },
-                )
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    // 系统扩大的触控范围留给块中央的长按移动。
+                    if (down.position.y !in 0f..size.height.toFloat()) return@awaitEachGesture
+                    down.consume()
+                    var active = false
+                    val threshold = minOf(4.dp.toPx(), viewConfiguration.touchSlop)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val p = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (p.isConsumed || event.changes.size > 1) break
+                            val delta = p.position - down.position
+                            if (!active && kotlin.math.abs(delta.x) > viewConfiguration.touchSlop &&
+                                kotlin.math.abs(delta.x) > kotlin.math.abs(delta.y)) break
+                            if (!p.pressed) {
+                                p.consume()
+                                if (active) {
+                                    active = false
+                                    currentEnd()
+                                } else if (delta.getDistance() <= viewConfiguration.touchSlop) {
+                                    currentTap()
+                                }
+                                break
+                            }
+                            if (!active && kotlin.math.abs(delta.y) >= threshold) {
+                                active = true
+                                currentStart()
+                                currentDrag(delta.y)
+                            } else if (active) {
+                                currentDrag(p.position.y - p.previousPosition.y)
+                            }
+                            if (active) p.consume()
+                        }
+                    } finally {
+                        if (active) currentCancel()
+                    }
+                }
             },
         contentAlignment = Alignment.Center,
     ) {

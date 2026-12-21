@@ -16,15 +16,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.liangyuchen.timetable.ui.PressButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.liangyuchen.timetable.ui.PressOutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.liangyuchen.timetable.ui.PressTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +41,15 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private fun UpdateInfo.sizeHint(): String {
+    fun mb(bytes: Long) = "%.1f MB".format(bytes / 1048576.0)
+    return when {
+        hasPatch && apkSize > 0 -> " · 全量 ${mb(apkSize)}，匹配时仅下载 ${mb(patchSize)}"
+        apkSize > 0 -> " · ${mb(apkSize)}"
+        else -> ""
+    }
+}
 
 /** 更新流程的状态机。 */
 private sealed interface UpdateState {
@@ -71,7 +80,7 @@ fun UpdateAvailableDialog(
                 Text("发现新版本", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = "${info.title.ifBlank { info.tag }}（${info.tag}）" +
-                        if (info.apkSize > 0) " · ${info.apkSize / 1024 / 1024} MB" else "",
+                        info.sizeHint(),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold,
@@ -96,10 +105,10 @@ fun UpdateAvailableDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onUpdate) { Text("立即更新") }
+            PressButton(onClick = onUpdate) { Text("立即更新") }
         },
         dismissButton = {
-            TextButton(onClick = onLater) { Text("下次再说") }
+            PressTextButton(onClick = onLater) { Text("下次再说") }
         },
     )
 }
@@ -224,7 +233,7 @@ fun UpdateDialog(
                             color = MaterialTheme.colorScheme.error,
                         )
                         Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
+                        PressOutlinedButton(
                             onClick = {
                                 val url = latestHtmlUrl
                                     ?: "https://github.com/$bakedRepo/releases"
@@ -244,7 +253,7 @@ fun UpdateDialog(
                     is UpdateState.Found -> {
                         Text(
                             text = "${s.info.title.ifBlank { s.info.tag }}（${s.info.tag}）" +
-                                if (s.info.apkSize > 0) "  ${s.info.apkSize / 1024 / 1024} MB" else "",
+                                s.info.sizeHint(),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -288,7 +297,7 @@ fun UpdateDialog(
                                     color = MaterialTheme.colorScheme.error,
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                OutlinedButton(
+                                PressOutlinedButton(
                                     onClick = { ApkInstaller.openInstallPermission(context) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { Text("去允许安装") }
@@ -314,11 +323,11 @@ fun UpdateDialog(
         confirmButton = {
             val s = state
             when (s) {
-                is UpdateState.Found -> Button(onClick = { startDownload(s.info) }) {
+                is UpdateState.Found -> PressButton(onClick = { startDownload(s.info) }) {
                     Text("下载并安装")
                 }
 
-                is UpdateState.Checking -> Button(
+                is UpdateState.Checking -> PressButton(
                     onClick = {},
                     enabled = false,
                 ) { Text("请稍候") }
@@ -327,7 +336,7 @@ fun UpdateDialog(
                     val apkPath by UpdateProgress.apkPath.collectAsState()
                     val apkFile = apkPath?.let { File(it) }
                     if (apkFile != null && apkFile.exists()) {
-                        Button(onClick = {
+                        PressButton(onClick = {
                             if (ApkInstaller.canInstall(context)) {
                                 ApkInstaller.install(context, apkFile)
                             } else {
@@ -335,17 +344,17 @@ fun UpdateDialog(
                             }
                         }) { Text("立即安装") }
                     } else {
-                        Button(onClick = onDismiss) { Text("收起") }
+                        PressButton(onClick = onDismiss) { Text("收起") }
                     }
                 }
 
-                is UpdateState.Failed -> Button(onClick = { startCheck() }) { Text("重试") }
+                is UpdateState.Failed -> PressButton(onClick = { startCheck() }) { Text("重试") }
 
-                else -> Button(onClick = { startCheck() }) { Text("检查更新") }
+                else -> PressButton(onClick = { startCheck() }) { Text("检查更新") }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            PressTextButton(onClick = onDismiss) { Text("关闭") }
         },
     )
 }
