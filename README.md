@@ -87,3 +87,7 @@
 欢迎通过 [Issues](https://github.com/Leiou1939/BetterTimetable/issues) 提交问题、功能建议与新的学校课表适配需求。反馈导入问题时，建议注明学校、文件格式、应用版本、预期结果和实际表现，并附上脱敏示例。
 
 感谢每一位参与测试和提供课表版式反馈的同学。
+
+## 许可证
+
+本项目自有代码采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，允许符合许可证条件的使用、修改、再分发及商业使用，但排除 Anthropic 及许可证定义的相关主体和用途。第三方依赖仍遵循各自的许可证。具体授权条件以 [LICENSE](LICENSE) 原文为准。
