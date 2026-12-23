@@ -1,22 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 310" width="760" height="310" font-family="system-ui,'PingFang SC','Microsoft YaHei',sans-serif" fill="#202945">
-<title>周一课表与课前提醒</title>
-<defs><linearGradient id="sky" x2="1" y2=".5"><stop stop-color="#e2efff"/><stop offset="1" stop-color="#f1ebff"/></linearGradient><filter id="shadow" x="-25%" y="-35%" width="150%" height="180%"><feDropShadow dy="7" stdDeviation="9" flood-color="#424988" flood-opacity=".12"/></filter></defs>
-<style>@media(prefers-reduced-motion:no-preference){
-.focus{animation:focus 10s infinite ease-in-out}
-@keyframes focus{0%,44%,100%{transform:translateY(0)}50%,94%{transform:translateY(70px)}}
-.note{animation:pop 10s infinite ease-out}
-@keyframes pop{0%,48%,50%,98%,100%{opacity:0;transform:translateY(12px)}8%,41%,58%,91%{opacity:1;transform:translateY(0)}}
-.a{animation:swap 10s infinite}.b{animation:swap 10s -5s infinite}
-@keyframes swap{0%,43%,100%{opacity:1}47%,97%{opacity:0}}
-}</style>
-<rect width="760" height="310" rx="26" fill="url(#sky)"/>
-<circle cx="610" cy="151" r="129" fill="#fff" opacity=".3"/>
-<g filter="url(#shadow)"><rect x="28" y="22" width="337" height="266" rx="23" fill="white"/></g>
-<text x="51" y="60" font-size="20" font-weight="700">周一</text><text x="339" y="59" font-size="15" text-anchor="end" fill="#67718a">第 6 周</text>
-<g transform="translate(0 0)"><text x="49" y="111" font-size="15" fill="#58617b">08:00</text><rect x="111" y="74" width="231" height="60" rx="13" fill="#edf0ff"/><text x="127" y="99" font-size="17" font-weight="600">高等数学</text><text x="127" y="120" font-size="13" fill="#566079">教学楼 A203</text></g><g transform="translate(0 70)"><text x="49" y="111" font-size="15" fill="#58617b">10:00</text><rect x="111" y="74" width="231" height="60" rx="13" fill="#def7ef"/><text x="127" y="99" font-size="17" font-weight="600">大学英语</text><text x="127" y="120" font-size="13" fill="#566079">外语楼 B105</text></g><g transform="translate(0 140)"><text x="49" y="111" font-size="15" fill="#58617b">14:00</text><rect x="111" y="74" width="231" height="60" rx="13" fill="#fff2de"/><text x="127" y="99" font-size="17" font-weight="600">程序设计</text><text x="127" y="120" font-size="13" fill="#566079">实验楼 C302</text></g>
-<rect class="focus" x="111" y="74" width="231" height="60" rx="13" stroke="#6263db" stroke-width="2" fill="none"/>
-<text x="407" y="71" font-size="16" fill="#5553bd" font-weight="600">下一节课</text>
-<g class="a" opacity="1"><text x="404" y="123" font-size="39" font-weight="700">高等数学</text><text x="407" y="157" font-size="18">08:00 – 09:40　教学楼 A203</text></g><g class="b" opacity="0"><text x="404" y="123" font-size="39" font-weight="700">大学英语</text><text x="407" y="157" font-size="18">10:00 – 11:40　外语楼 B105</text></g>
-<g class="note"><rect x="402" y="188" width="323" height="78" rx="20" fill="white" filter="url(#shadow)"/>
-<circle cx="443" cy="227" r="22" fill="#6263db"/><path d="M432 233Q435 230 435 224A8 8 0 0 1 451 224Q451 230 454 233ZM441 237Q443 240 445 237" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="479" y="220" font-size="14" fill="#686f88">日历提醒</text><text x="479" y="245" font-size="18" font-weight="600">还有 15 分钟上课</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" width="760" height="190" font-family="system-ui,'PingFang SC','Microsoft YaHei',sans-serif">
+<title>BetterTimetable · 课表导入、离线查课、日历提醒</title>
+<defs><linearGradient id="bg"><stop stop-color="#dfebff"/><stop offset="1" stop-color="#f4f9ff"/></linearGradient></defs>
+<style>@media(prefers-reduced-motion:no-preference){.float{animation:lift 5s ease-in-out infinite}@keyframes lift{50%{transform:translateY(-5px)}}.item{animation:light 9s ease-in-out infinite}@keyframes light{0%,32%,100%{opacity:0}8%,24%{opacity:1}}}</style>
+<rect width="760" height="190" rx="26" fill="url(#bg)"/>
+<circle cx="107" cy="95" r="84" stroke="#fff" fill="none"/><circle cx="107" cy="95" r="70" fill="#ffffff80"/>
+<g transform="translate(53 41)"><g class="float"><path fill="#2C6BE4" d="M22,0 L86,0 A22,22 0 0 1 108,22 L108,86 A22,22 0 0 1 86,108 L22,108 A22,22 0 0 1 0,86 L0,22 A22,22 0 0 1 22,0 Z"/>
+<path fill="#FFFFFF" d="M28,32 L80,32 A4,4 0 0 1 84,36 L84,80 A4,4 0 0 1 80,84 L28,84 A4,4 0 0 1 24,80 L24,36 A4,4 0 0 1 28,32 Z M28,44 L28,80 L80,80 L80,44 Z"/>
+<path fill="#FFFFFF" d="M36,22 L44,22 L44,34 L36,34 Z"/>
+<path fill="#FFFFFF" d="M64,22 L72,22 L72,34 L64,34 Z"/>
+<path fill="#2C6BE4" d="M34,52 L46,52 L46,62 L34,62 Z"/>
+<path fill="#2C6BE4" d="M52,52 L64,52 L64,62 L52,62 Z"/>
+<path fill="#2C6BE4" d="M70,52 L76,52 L76,62 L70,62 Z"/>
+<path fill="#2C6BE4" d="M34,68 L46,68 L46,78 L34,78 Z"/>
+<path fill="#2C6BE4" d="M52,68 L64,68 L64,78 L52,78 Z"/></g></g>
+<g transform="translate(300 0)" text-anchor="middle">
+<rect class="item" style="animation-delay:0s" x="-83" y="23" width="166" height="144" rx="20" fill="white" opacity="0"/>
+<path transform="translate(0 61)" d="M-12 -2V12H12V-2 M0 -14V5 M-6 -1L0 5L6 -1" stroke="#2c6be4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<text y="111" font-size="21" font-weight="bold" fill="#142e5a">课表导入</text><text y="139" font-size="15" fill="#475f85">PDF · Word · Excel</text></g><g transform="translate(476 0)" text-anchor="middle">
+<rect class="item" style="animation-delay:3s" x="-83" y="23" width="166" height="144" rx="20" fill="white" opacity="0"/>
+<path transform="translate(0 61)" d="M-13 -11H13V11H-13Z M-13 -4H13 M-4 -4V11 M5 -4V11" stroke="#2c6be4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<text y="111" font-size="21" font-weight="bold" fill="#142e5a">离线查课</text><text y="139" font-size="15" fill="#475f85">周视图与日视图</text></g><g transform="translate(652 0)" text-anchor="middle">
+<rect class="item" style="animation-delay:6s" x="-83" y="23" width="166" height="144" rx="20" fill="white" opacity="0"/>
+<path transform="translate(0 61)" d="M-12 8Q-9 5 -9 -2A9 9 0 0 1 9 -2Q9 5 12 8Z M-3 12Q0 15 3 12 M0 -14V-11" stroke="#2c6be4" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+<text y="111" font-size="21" font-weight="bold" fill="#142e5a">日历提醒</text><text y="139" font-size="15" fill="#475f85">提前 0–60 分钟</text></g></svg>
