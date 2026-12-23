@@ -1,18 +1,27 @@
+<div align="center">
+
 # BetterTimetable · 课程表
 
-面向高校学生的轻量 Android 课表应用。导入教务系统导出的文件，即可在手机上查看每周课程、编辑课程安排，并将上课提醒同步至系统日历。
+把教务系统的课表导入 Android 手机，离线查课、拖动调课、上课前收到提醒。
 
-**当前正式版 1.7.5** · Android 8.0 及以上 · Kotlin / Jetpack Compose
+[![最新正式版](https://img.shields.io/github/v/release/Leiou1939/BetterTimetable?label=Release&color=3578bd)](https://github.com/Leiou1939/BetterTimetable/releases/latest)
+[![发布附件累计下载量](https://img.shields.io/github/downloads/Leiou1939/BetterTimetable/total?label=Downloads&color=087f73)](https://github.com/Leiou1939/BetterTimetable/releases)
+![Android 8.0 及以上](https://img.shields.io/badge/Android-8.0%2B-267451?logo=android&logoColor=white)
+[![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-67539b)](LICENSE)
 
-[下载最新版](https://github.com/Leiou1939/BetterTimetable/releases/latest) · [版本记录](https://github.com/Leiou1939/BetterTimetable/releases) · [问题反馈](https://github.com/Leiou1939/BetterTimetable/issues)
+**[下载最新版 APK](https://github.com/Leiou1939/BetterTimetable/releases/latest)** · [支持的学校与文件](#支持的学校与文件) · [版本记录](https://github.com/Leiou1939/BetterTimetable/releases) · [反馈问题](https://github.com/Leiou1939/BetterTimetable/issues)
 
-## 功能
+<img src="docs/timetable.svg" width="760" alt="课表功能示意，周一上午八点在教学楼 A203 上高等数学，提前十五分钟提醒">
 
-- **课表浏览** — 支持周视图与日视图、左右滑动翻周、当前时间线、下一节课及下课倒计时。根据屏幕尺寸调整布局，小屏可滚动查看完整课表。
-- **课程编辑** — 支持新建、修改、删除和补课安排。长按课程块可移动，拖动上下端可调整节次，保存时检查时间冲突。
-- **教务导入** — 支持指定学校导出的 PDF、Word 和 Excel 课表，识别周次、单双周、教师、教室等信息，并在导入前预览。
-- **系统日历** — 将整学期课程同步到手机日历，支持提前 0–60 分钟提醒、导入后自动同步，以及清理本应用创建的日程。
-- **应用内更新** — 启动时检查 GitHub Releases，支持后台下载、安装及匹配安装包时的差分更新。
+<sub>课表与提醒功能示意 · 示例数据</sub>
+
+</div>
+
+## 快速开始
+
+1. 在 [最新发布页](https://github.com/Leiou1939/BetterTimetable/releases/latest) 的 **Assets** 中下载 `timetable-版本号.apk` 并安装。首次安装无需下载补丁或 JSON 文件。
+2. 打开「导入课表」，选择学校并导入教务系统导出的原始文件。预览时核对周次、单双周、教师和教室。
+3. 在设置中确认开学第一周、学期总周数和每节课的起止时间。如需提醒，授权访问系统日历并同步课程。
 
 ## 支持的学校与文件
 
@@ -28,23 +37,16 @@
 
 如果你的学校不在列表中，可在导入页面选择「没有你的学校？」或提交 [Issue](https://github.com/Leiou1939/BetterTimetable/issues/new)，附上脱敏的课表示例与学校名称。
 
-## 快速开始
+## 日常使用
 
-1. 前往 [Releases](https://github.com/Leiou1939/BetterTimetable/releases/latest)，下载 `timetable-版本号.apk`。
-2. 安装并打开应用，选择「导入课表」，按学校和文件格式导入。
-3. 核对导入预览，在设置中确认开学日期、总周数及作息时间。
-4. 通过课表顶部查看周次，点击课程查看详情，开启编辑模式调整安排。
-
-如需系统通知，请允许日历相关权限并在设置中同步日历。应用更新时，Android 可能要求允许从该来源安装应用。已使用同一签名安装的版本可直接覆盖更新。
-
-## 设置
-
-| 分类 | 功能 |
+| 想做什么 | 操作 |
 | --- | --- |
-| 课表 | 开学第一周、学期总周数、导入与回到本周 |
-| 作息 | 编辑每节课的起止时间 |
-| 日历 | 提前提醒、自动同步、清理应用创建的日程 |
-| 关于 | 检查更新、访问项目仓库、反馈问题 |
+| 查看下一节课 | 在日视图和周视图间切换，左右滑动翻周。时间线标出当前进度，也能查看下课倒计时。 |
+| 临时调课或补课 | 开启编辑模式，长按课程块移动，拖动上下边缘调整节次。支持新增和删除课程，保存时检查冲突。 |
+| 设置上课提醒 | 在日历设置中选择提前 0–60 分钟提醒，可开启导入后自动同步，也可清理应用创建的日程。 |
+| 更新应用 | 启动时自动检查更新，也可前往「关于」手动检查。支持后台下载，安装包匹配时可使用差分更新。 |
+
+Android 可能会提示允许从当前来源安装应用。同一签名的新版可直接覆盖安装。
 
 ## 隐私与数据
 
@@ -52,7 +54,16 @@
 
 检查更新会访问 GitHub。发送反馈或申请适配新学校时，请先检查将提交的信息，并删除学号、姓名等个人信息。公开 Issue 中不应上传未经脱敏的真实课表。
 
+## 反馈与贡献
+
+欢迎通过 [Issues](https://github.com/Leiou1939/BetterTimetable/issues) 提交问题、功能建议与新的学校课表适配需求。反馈导入问题时，建议注明学校、文件格式、应用版本、预期结果和实际表现，并附上脱敏示例。
+
+感谢每一位参与测试和提供课表版式反馈的同学。
+
 ## 开发与构建
+
+<details>
+<summary>查看构建环境、命令与项目结构</summary>
 
 项目采用 Kotlin、Jetpack Compose 和 Material 3。PDF、BIFF8 Excel 以及 DOCX 的课表解析逻辑由项目自行实现，无需额外引入文档解析框架。
 
@@ -82,11 +93,7 @@
 
 `tools/` 包含补丁生成、更新清单与回归测试工具。GitHub Actions 根据根目录的 `VERSION` 和 `VERSION_CODE` 构建发布包，生成 SHA-256 校验信息，并上传至 Releases。有关发布流程请见 [PUBLISH.md](PUBLISH.md)。
 
-## 反馈与贡献
-
-欢迎通过 [Issues](https://github.com/Leiou1939/BetterTimetable/issues) 提交问题、功能建议与新的学校课表适配需求。反馈导入问题时，建议注明学校、文件格式、应用版本、预期结果和实际表现，并附上脱敏示例。
-
-感谢每一位参与测试和提供课表版式反馈的同学。
+</details>
 
 ## 许可证
 
