@@ -11,9 +11,7 @@
 
 **[下载最新版 APK](https://github.com/Leiou1939/BetterTimetable/releases/latest)** · [支持的学校与文件](#支持的学校与文件) · [版本记录](https://github.com/Leiou1939/BetterTimetable/releases) · [反馈问题](https://github.com/Leiou1939/BetterTimetable/issues)
 
-<img src="docs/timetable.svg" width="760" alt="课表功能示意，周一上午八点在教学楼 A203 上高等数学，提前十五分钟提醒">
-
-<sub>课表与提醒功能示意 · 示例数据</sub>
+<img src="docs/timetable.svg" width="760" alt="BetterTimetable 应用图标与三项功能：课表导入、离线查课、日历提醒">
 
 </div>
 
