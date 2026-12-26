@@ -78,6 +78,8 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import com.liangyuchen.timetable.ui.PressIconButton
 import androidx.compose.material3.MaterialTheme
 import com.liangyuchen.timetable.ui.PressOutlinedButton
@@ -1327,6 +1329,28 @@ private fun SettingsDialog(
                                     }
 
                                     SettingsSection.ABOUT -> {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Image(
+                                                painter = painterResource(id = com.liangyuchen.timetable.R.drawable.ic_launcher),
+                                                contentDescription = "星宇课表 Logo",
+                                                modifier = Modifier.size(76.dp),
+                                            )
+                                            Spacer(Modifier.height(10.dp))
+                                            Text(
+                                                "星宇课表",
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            Text(
+                                                "BetterTimetable",
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                         PressOutlinedButton(onClick = onCheckUpdate, modifier = Modifier.fillMaxWidth()) {
                                             Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(6.dp))
