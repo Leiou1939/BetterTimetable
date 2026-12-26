@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">课程表</string>
+    <string name="app_name">星宇课表</string>
+    <string name="app_tagline">课表，本该如此简单</string>
 </resources>
