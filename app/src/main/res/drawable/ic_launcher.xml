@@ -4,37 +4,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- 保留原有蓝色圆角底板 -->
     <path
         android:fillColor="#2C6BE4"
         android:pathData="M22,0 L86,0 A22,22 0 0 1 108,22 L108,86 A22,22 0 0 1 86,108 L22,108 A22,22 0 0 1 0,86 L0,22 A22,22 0 0 1 22,0 Z" />
-
-    <!-- 日历主体 -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M28,29 L80,29 A5,5 0 0 1 85,34 L85,80 A5,5 0 0 1 80,85 L28,85 A5,5 0 0 1 23,80 L23,34 A5,5 0 0 1 28,29 Z" />
-
-    <!-- 装订环 -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,21 L42,21 L42,36 L34,36 Z M66,21 L74,21 L74,36 L66,36 Z" />
-
-    <!-- 日历分隔线 -->
-    <path
-        android:fillColor="#2C6BE4"
-        android:pathData="M25,42 L83,42 L83,46 L25,46 Z" />
-
-    <!-- 课程格 -->
-    <path
-        android:fillColor="#2C6BE4"
-        android:pathData="M32,52 L43,52 L43,62 L32,62 Z M49,52 L60,52 L60,62 L49,62 Z M66,52 L77,52 L77,62 L66,62 Z M32,68 L43,68 L43,78 L32,78 Z M49,68 L60,68 L60,78 L49,78 Z" />
-
-    <!-- 四角星融入最后一个课程格，作为品牌识别点 -->
-    <path
-        android:fillColor="#2C6BE4"
-        android:pathData="M66,67 L80,67 L80,81 L66,81 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M73,68 L75.2,72.8 L80,74 L75.2,75.2 L73,80 L70.8,75.2 L66,74 L70.8,72.8 Z" />
+        android:pathData="M28,32 L80,32 A4,4 0 0 1 84,36 L84,80 A4,4 0 0 1 80,84 L28,84 A4,4 0 0 1 24,80 L24,36 A4,4 0 0 1 28,32 Z M28,44 L28,80 L80,80 L80,44 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M36,22 L44,22 L44,34 L36,34 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M64,22 L72,22 L72,34 L64,34 Z" />
+    <path android:fillColor="#2C6BE4" android:pathData="M34,52 L46,52 L46,62 L34,62 Z" />
+    <path android:fillColor="#2C6BE4" android:pathData="M52,52 L64,52 L64,62 L52,62 Z" />
+    <path android:fillColor="#2C6BE4" android:pathData="M70,52 L76,52 L76,62 L70,62 Z" />
+    <path android:fillColor="#2C6BE4" android:pathData="M34,68 L46,68 L46,78 L34,78 Z" />
+    <path android:fillColor="#2C6BE4" android:pathData="M52,68 L64,68 L64,78 L52,78 Z" />
 </vector>
