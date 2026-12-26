@@ -1,6 +1,8 @@
 <div align="center">
 
-# BetterTimetable · 课程表
+# 星宇课表 · BetterTimetable
+
+**课表，本该如此简单。**
 
 把教务系统的课表导入 Android 手机，离线查课、拖动调课、上课前收到提醒。
 
@@ -11,7 +13,7 @@
 
 **[下载最新版 APK](https://github.com/Leiou1939/BetterTimetable/releases/latest)** · [支持的学校与文件](#支持的学校与文件) · [版本记录](https://github.com/Leiou1939/BetterTimetable/releases) · [反馈问题](https://github.com/Leiou1939/BetterTimetable/issues)
 
-<img src="docs/timetable.svg" width="760" alt="BetterTimetable 应用图标与三项功能：课表导入、离线查课、日历提醒">
+<img src="docs/timetable.svg" width="760" alt="星宇课表（BetterTimetable）应用图标与三项功能：课表导入、离线查课、日历提醒">
 
 </div>
 
