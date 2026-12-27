@@ -1,6 +1,6 @@
 <div align="center">
 
-# 星宇课表 · BetterTimetable
+# 星启课表 · BetterTimetable
 
 **课表，本该如此简单。**
 
@@ -13,7 +13,7 @@
 
 **[下载最新版 APK](https://github.com/Leiou1939/BetterTimetable/releases/latest)** · [支持的学校与文件](#支持的学校与文件) · [版本记录](https://github.com/Leiou1939/BetterTimetable/releases) · [反馈问题](https://github.com/Leiou1939/BetterTimetable/issues)
 
-<img src="docs/timetable.svg" width="760" alt="星宇课表（BetterTimetable）应用图标与三项功能：课表导入、离线查课、日历提醒">
+<img src="docs/timetable.svg" width="760" alt="星启课表（BetterTimetable）应用图标与三项功能：课表导入、离线查课、日历提醒">
 
 </div>
 
