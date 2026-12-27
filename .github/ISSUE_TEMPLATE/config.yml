@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "📖 使用指南与支持高校"
+    url: https://github.com/Leiou1939/BetterTimetable#readme
+    about: 先查看使用说明、支持的学校与文件格式及隐私提示。
+  - name: "📦 下载最新版与更新日志"
+    url: https://github.com/Leiou1939/BetterTimetable/releases/latest
+    about: 检查最新正式版与安装、升级说明。

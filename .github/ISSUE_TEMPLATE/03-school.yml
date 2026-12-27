@@ -1,0 +1,68 @@
+name: "🎓 高校适配申请"
+description: 申请新增高校或反馈已有高校的教务课表格式变化。
+title: "[高校适配] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢帮助星启课表支持更多高校！请先查看 README 中已支持的学校与文件格式。
+        教务课表可能含个人隐私：请使用虚构或脱敏的样例，仅保留解析所需的表格布局、课程格式、周次和节次结构；切勿提供教务账号、密码或学号。
+  - type: input
+    id: university
+    attributes:
+      label: 高校全称
+      placeholder: 例如 沈阳工程学院
+    validations:
+      required: true
+  - type: dropdown
+    id: request-type
+    attributes:
+      label: 申请类型
+      options:
+        - 新增高校
+        - 已支持高校的教务格式变化
+        - 其他课表格式适配
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: 教务课表导出格式
+      options:
+        - PDF（文字层）
+        - PDF（图片或扫描件）
+        - Word（.docx）
+        - Word（.doc）
+        - Excel（.xls）
+        - Excel（.xlsx）
+        - 其他
+        - 不确定
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 当前应用版本（选填）
+      placeholder: 例如 1.7.5
+  - type: textarea
+    id: format-details
+    attributes:
+      label: 课表版式与当前情况
+      description: 描述导出方式、单双周、节次、合并单元格等特征；已有高校可描述解析失败的现象。
+    validations:
+      required: true
+  - type: textarea
+    id: samples
+    attributes:
+      label: 脱敏课表示例（推荐）
+      description: 可粘贴或上传已脱敏的样例；暂不方便提供时请注明。
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已查看支持列表及已有 Issue。
+          required: true
+        - label: 我确认所有公开内容与附件均不含姓名、学号、账号密码等个人隐私信息。
+          required: true

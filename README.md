@@ -11,7 +11,7 @@
 ![Android 8.0 及以上](https://img.shields.io/badge/Android-8.0%2B-267451?logo=android&logoColor=white)
 [![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-67539b)](LICENSE)
 
-**[下载最新版 APK](https://github.com/Leiou1939/BetterTimetable/releases/latest)** · [支持的学校与文件](#支持的学校与文件) · [版本记录](https://github.com/Leiou1939/BetterTimetable/releases) · [反馈问题](https://github.com/Leiou1939/BetterTimetable/issues)
+**[下载最新版 APK](https://github.com/Leiou1939/BetterTimetable/releases/latest)** · [支持的学校与文件](#支持的学校与文件) · [版本记录](https://github.com/Leiou1939/BetterTimetable/releases) · [提交反馈](https://github.com/Leiou1939/BetterTimetable/issues/new/choose)
 
 <img src="docs/timetable.svg" width="760" alt="星启课表（BetterTimetable）应用图标与三项功能：课表导入、离线查课、日历提醒">
 
@@ -35,7 +35,7 @@
 
 请选择学校对应的教务原始导出文件。目前不支持截图式 PDF、旧版 Word .doc 或 Excel .xlsx。不同年份的教务版式可能有所变化。
 
-如果你的学校不在列表中，可在导入页面选择「没有你的学校？」或提交 [Issue](https://github.com/Leiou1939/BetterTimetable/issues/new)，附上脱敏的课表示例与学校名称。
+如果你的学校不在列表中，可在导入页面选择「没有你的学校？」或提交 [高校适配申请](https://github.com/Leiou1939/BetterTimetable/issues/new?template=03-school.yml)，附上脱敏的课表示例与学校名称。
 
 ## 日常使用
 
@@ -56,7 +56,7 @@ Android 可能会提示允许从当前来源安装应用。同一签名的新版
 
 ## 反馈与贡献
 
-欢迎通过 [Issues](https://github.com/Leiou1939/BetterTimetable/issues) 提交问题、功能建议与新的学校课表适配需求。反馈导入问题时，建议注明学校、文件格式、应用版本、预期结果和实际表现，并附上脱敏示例。
+欢迎通过 [反馈入口](https://github.com/Leiou1939/BetterTimetable/issues/new/choose) 选择 Bug 反馈、功能建议或高校适配申请。提交前请先搜索 [已有 Issues](https://github.com/Leiou1939/BetterTimetable/issues)。反馈导入问题时，建议注明学校、文件格式、应用版本、预期结果和实际表现，并附上脱敏示例。
 
 感谢每一位参与测试和提供课表版式反馈的同学。
 

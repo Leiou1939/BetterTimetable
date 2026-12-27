@@ -1,0 +1,82 @@
+name: "🐞 Bug 反馈"
+description: 报告异常、崩溃、导入失败或不符合预期的行为。
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢帮助星启课表变得更好！请先搜索已有 Issue，避免重复反馈。
+        这是公开仓库，请勿填写姓名、学号、账号、密码等个人信息，也不要上传未脱敏的课表文件。
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本
+      description: 可在应用的「关于」页面查看；如果是官网问题，填写「官网」。
+      placeholder: 例如 1.7.5
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 设备与系统
+      description: 请输入设备型号、Android 版本；官网问题请填写浏览器及系统。
+      placeholder: 例如 小米 14 / Android 15
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: 涉及功能
+      options:
+        - 课表导入
+        - 查看与编辑课表
+        - 周次、日期与作息
+        - 日历同步与提醒
+        - 应用更新与安装
+        - 界面与性能
+        - 官网及下载
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 请按顺序说明如何触发问题，并注明发生频率。
+      placeholder: |
+        1. 打开...
+        2. 点击...
+        3. 出现...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 可填写错误提示或附上脱敏截图。
+    validations:
+      required: true
+  - type: input
+    id: school-format
+    attributes:
+      label: 学校及文件格式（导入问题适用）
+      placeholder: 例如 沈阳师范大学 / PDF
+  - type: textarea
+    id: attachments
+    attributes:
+      label: 补充信息或脱敏示例（选填）
+      description: 仅使用无个人信息的附件。请勿在此上传未脱敏的教务资料。
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索已有 Issue，并确认附件与正文不含个人敏感信息。
+          required: true
