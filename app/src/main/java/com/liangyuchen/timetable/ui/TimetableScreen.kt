@@ -113,6 +113,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -1334,19 +1335,19 @@ private fun SettingsDialog(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
                                             Image(
-                                                painter = painterResource(id = com.liangyuchen.timetable.R.drawable.ic_launcher),
-                                                contentDescription = "星宇课表 Logo",
+                                                painter = painterResource(id = com.liangyuchen.timetable.R.drawable.ic_about_logo),
+                                                contentDescription = stringResource(com.liangyuchen.timetable.R.string.app_name),
                                                 modifier = Modifier.size(76.dp),
                                             )
                                             Spacer(Modifier.height(10.dp))
                                             Text(
-                                                "星宇课表",
+                                                stringResource(com.liangyuchen.timetable.R.string.app_name),
                                                 fontSize = 20.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                             )
                                             Text(
-                                                "BetterTimetable",
+                                                stringResource(com.liangyuchen.timetable.R.string.brand_subtitle),
                                                 fontSize = 12.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
