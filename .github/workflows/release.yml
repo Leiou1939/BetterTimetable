@@ -12,6 +12,10 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+concurrency:
+  group: bettertimetable-release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -67,15 +71,45 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: 编译 release APK
+      - name: 编译并验证正式签名 APK
         if: steps.existing.outputs.published == 'false'
-        # 公开 APK 不内置 GitHub 写入令牌，反馈使用浏览器预填 Issue。
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          TIMETABLE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
+          TIMETABLE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          TIMETABLE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          TIMETABLE_CERT_SHA256: ${{ secrets.ANDROID_RELEASE_CERT_SHA256 }}
+          APP_VERSION_CODE: ${{ steps.version.outputs.code }}
+          APP_VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
+          set -euo pipefail
+          umask 077
+          for var in KEYSTORE_BASE64 TIMETABLE_STORE_PASSWORD TIMETABLE_KEY_ALIAS TIMETABLE_KEY_PASSWORD TIMETABLE_CERT_SHA256; do
+            if [ -z "${!var:-}" ]; then
+              echo "::error::Missing release signing secret: $var"
+              exit 1
+            fi
+          done
+          export TIMETABLE_STORE_FILE="$(mktemp "$RUNNER_TEMP/timetable-release.XXXXXX")"
+          trap 'rm -f "$TIMETABLE_STORE_FILE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$TIMETABLE_STORE_FILE"
+          unset KEYSTORE_BASE64
           gradle assembleRelease --stacktrace \
-            -PappVersionCode=${{ steps.version.outputs.code }} \
-            -PappVersionName=${{ steps.version.outputs.name }} \
-            -PupdateRepo=${{ github.repository }} \
+            -PappVersionCode="$APP_VERSION_CODE" \
+            -PappVersionName="$APP_VERSION_NAME" \
+            -PupdateRepo="$GITHUB_REPOSITORY" \
             -PfeedbackToken=
+          APK=app/build/outputs/apk/release/app-release.apk
+          APKSIGNER="$(find "${ANDROID_HOME:?}/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          test -x "$APKSIGNER"
+          REPORT="$("$APKSIGNER" verify --print-certs "$APK")"
+          ACTUAL="$(printf '%s\n' "$REPORT" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED="$(printf '%s' "$TIMETABLE_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [[ ! "$ACTUAL" =~ ^[0-9a-f]{64}$ || "$ACTUAL" != "$EXPECTED" || "$ACTUAL" == "006324a8f51620ce538ad1adec0a12f6da1f99e54a736e71d321a4ad8e6cc770" ]]; then
+            echo "::error::Release APK certificate verification failed"
+            exit 1
+          fi
+          echo "Release APK signing certificate verified."
 
       - name: 准备发布文件
         if: steps.existing.outputs.published == 'false'

@@ -10,11 +10,13 @@ dist/
 local.properties
 keystore.properties
 
-# 只排除正式签名文件；keystore/debug.keystore **必须提交**，
-# 否则 CI 打出的 APK 与手机上已装的签名不一致，应用内更新会因签名冲突装不上。
+# 不提交任何签名密钥（包括调试签名）
 *.jks
 *.keystore
-!keystore/debug.keystore
+*.p12
+*.pfx
+*.pkcs12
+keystore/
 
 # IDE
 .idea/

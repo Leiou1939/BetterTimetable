@@ -1,3 +1,6 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -14,6 +17,19 @@ val updateRepo = (project.findProperty("updateRepo") as String?) ?: ""
 val feedbackToken = (project.findProperty("feedbackToken") as String?)
     ?: System.getenv("FEEDBACK_TOKEN") ?: ""
 
+// Release signing values come only from local properties or the build environment.
+fun signingValue(name: String): String? =
+    ((project.findProperty(name) as? String) ?: System.getenv(name))?.takeIf { it.isNotBlank() }
+
+val releaseStore = signingValue("TIMETABLE_STORE_FILE")
+val releaseStorePassword = signingValue("TIMETABLE_STORE_PASSWORD")
+val releaseKeyAlias = signingValue("TIMETABLE_KEY_ALIAS")
+val releaseKeyPassword = signingValue("TIMETABLE_KEY_PASSWORD")
+val releaseCertSha256 = signingValue("TIMETABLE_CERT_SHA256")?.replace(":", "")?.lowercase()
+val releaseSigningConfigured = listOf(
+    releaseStore, releaseStorePassword, releaseKeyAlias, releaseKeyPassword, releaseCertSha256
+).all { it != null }
+
 android {
     namespace = "com.liangyuchen.timetable"
     compileSdk = 34
@@ -29,49 +45,27 @@ android {
 
     }
 
-    // 调试签名固定到工程内的 keystore/debug.keystore。
-    //
-    // 默认的 ~/.android/debug.keystore 在受限环境（文件沙箱、只读用户目录、CI 容器）
-    // 下无法写入它的 .lock 文件，`validateSigningDebug` 会直接抛 AccessDeniedException，
-    // 连 assembleDebug 都跑不起来。放到工程内之后
-    // `gradlew.bat clean assembleDebug assembleRelease` 在任何环境都能复现。
-    // 该文件已被 .gitignore 里的 *.keystore 排除，不会进版本库。
+    // Debug uses the local Android SDK debug key, never a shared repository key.
     signingConfigs {
-        create("debugLocal") {
-            storeFile = rootProject.file("keystore/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
-    }
-
-    // Optional release signing.  Provide these four values in
-    // ~/.gradle/gradle.properties (or as CI secrets) to get a signed release
-    // APK; without them the release build falls back to the local debug keystore.
-    signingConfigs {
-        val storePath = (project.findProperty("TIMETABLE_STORE_FILE") as String?)
-        if (storePath != null) {
+        if (releaseSigningConfigured) {
             create("release") {
-                storeFile = file(storePath)
-                storePassword = project.findProperty("TIMETABLE_STORE_PASSWORD") as String?
-                keyAlias = project.findProperty("TIMETABLE_KEY_ALIAS") as String?
-                keyPassword = project.findProperty("TIMETABLE_KEY_PASSWORD") as String?
+                storeFile = file(requireNotNull(releaseStore))
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("debugLocal")
-        }
         release {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            // Do not fall back to debug signing.
             signingConfig = signingConfigs.findByName("release")
-                ?: signingConfigs.getByName("debugLocal")
         }
     }
 
@@ -100,6 +94,34 @@ android {
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
+}
+
+// Fail closed for release builds, including direct packaging tasks.
+val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
+    doLast {
+        check(releaseSigningConfigured) {
+            "Release signing is not configured. Supply the private release keystore, credentials and expected certificate SHA-256."
+        }
+        val expected = requireNotNull(releaseCertSha256)
+        check(expected.matches(Regex("[0-9a-f]{64}"))) { "Invalid release certificate SHA-256." }
+        val store = file(requireNotNull(releaseStore))
+        check(store.isFile) { "Release keystore is missing." }
+        val keys = KeyStore.getInstance(store, requireNotNull(releaseStorePassword).toCharArray())
+        val alias = requireNotNull(releaseKeyAlias)
+        check(keys.isKeyEntry(alias)) { "Release key entry is missing." }
+        val cert = requireNotNull(keys.getCertificate(alias)) { "Release certificate is missing." }
+        val actual = MessageDigest.getInstance("SHA-256")
+            .digest(cert.encoded).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        check(actual != "006324a8f51620ce538ad1adec0a12f6da1f99e54a736e71d321a4ad8e6cc770") {
+            "The previously exposed signing certificate is prohibited for new releases."
+        }
+        check(actual == expected) { "Release signing certificate does not match the configured SHA-256." }
+    }
+}
+tasks.matching {
+    it.name in setOf("preReleaseBuild", "packageRelease", "bundleRelease", "assembleRelease")
+}.configureEach {
+    dependsOn(verifyReleaseSigning)
 }
 
 dependencies {

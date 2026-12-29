@@ -23,7 +23,21 @@ BetterTimetable 使用 GitHub Actions 自动构建及发布 Android 安装包，
 
 ## 签名与反馈
 
-维持发布签名的一致性，否则 Android 无法覆盖安装。当前工程采用既有项目调试签名用于项目分发；正式签名迁移需要单独规划。不要将私人发布密钥或访问令牌提交至仓库。
+正式发行必须使用独立、保密的应用签名密钥；调试签名仅供本机测试。构建缺少正式签名时直接失败，不允许回退为调试签名。旧发行签名已不再适用于后续正式发布。保留现有版本并单独规划用户数据迁移；未经验证不得发布新签名版本。
+
+### 配置签名
+
+在你自己控制的安全设备上生成正式 keystore，设置强密码，并离线加密备份。不要将 keystore、密码或访问令牌发送到聊天、提交到仓库或保存到服务器。
+
+在 GitHub 仓库 Settings → Secrets and variables → Actions 中配置以下 Repository secrets：
+
+- `ANDROID_RELEASE_KEYSTORE_BASE64`：正式 keystore 的 Base64 内容（不是加密）。
+- `ANDROID_RELEASE_STORE_PASSWORD`：keystore 密码。
+- `ANDROID_RELEASE_KEY_ALIAS`：正式密钥别名。
+- `ANDROID_RELEASE_KEY_PASSWORD`：正式密钥密码。
+- `ANDROID_RELEASE_CERT_SHA256`：预期签名证书 SHA-256 指纹。
+
+本地 release 构建使用同等的 Gradle properties 或环境变量：`TIMETABLE_STORE_FILE`、`TIMETABLE_STORE_PASSWORD`、`TIMETABLE_KEY_ALIAS`、`TIMETABLE_KEY_PASSWORD`、`TIMETABLE_CERT_SHA256`。禁止将这些值提交到 Git。CI 发布前必须验证 APK 签名证书与预期指纹一致；缺少任何配置时不发布。
 
 公开 APK 使用浏览器预填 GitHub Issue 的反馈方式，避免把 GitHub 写入令牌打包进安装包。用户可自行检查内容后完成提交。
 

@@ -78,6 +78,8 @@ Android 可能会提示允许从当前来源安装应用。同一签名的新版
   -PupdateRepo=Leiou1939/BetterTimetable
 ```
 
+正式 release 构建须先按 [PUBLISH.md](PUBLISH.md) 配置独立签名密钥；缺少签名时构建失败，调试签名只用于本地测试。
+
 发布构建产物位于 `app/build/outputs/apk/release/app-release.apk`。Windows 下可将 `./gradlew` 替换为 `gradlew.bat`，并将版本参数替换为文件中的实际值。
 
 ### 项目结构
