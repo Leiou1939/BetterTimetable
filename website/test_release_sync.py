@@ -7,7 +7,7 @@ apk=b'F'*100001
 hash_=hashlib.sha256(apk).hexdigest()
 def release(tag='v1.8.0', **kwargs):
     n='timetable-'+tag[1:]+'.apk'
-    r=dict(tag_name=tag,draft=False,prerelease=False,published_at='2026-12-30T00:00:00Z',body='<script>bad</script> __BT_SHA__',assets=[dict(name=n,state='uploaded',browser_download_url=f'https://github.com/{w.REPO}/releases/download/{tag}/{n}',size=len(apk),digest='sha256:'+hash_)])
+    r=dict(tag_name=tag,draft=False,prerelease=False,published_at='2026-12-30T00:00:00Z',body='<script>bad</script> __BT_SHA__\r\n\r\nWindows-style release notes\r\n',assets=[dict(name=n,state='uploaded',browser_download_url=f'https://github.com/{w.REPO}/releases/download/{tag}/{n}',size=len(apk),digest='sha256:'+hash_)])
     r.update(kwargs);return r
 class Tests(unittest.TestCase):
     def test_render(self):
@@ -55,6 +55,19 @@ class Tests(unittest.TestCase):
                     return types.SimpleNamespace(stdout=(m/'current'/('release.json' if args[-1].endswith('/release.json') else 'index.html')).read_bytes())
                 with patch.object(w.subprocess,'run',goodcurl):w.sync();w.sync()
                 self.assertEqual(json.loads((m/'current'/'release.json').read_text())['tag'],'v1.8.0')
+                # CRLF survives exact-byte publishing; changing it must still be rejected.
+                html_path=m/'current'/'index.html'
+                original=html_path.read_bytes()
+                self.assertIn(b'\r\n',original)
+                html_path.write_bytes(original.replace(b'\r\n',b'\n'))
+                with self.assertRaisesRegex(ValueError,'Current release files differ'):w.sync()
+                html_path.write_bytes(original)
+                manifest_path=m/'current'/'release.json'
+                original_manifest=manifest_path.read_bytes()
+                manifest_path.write_bytes(original_manifest+b' ')
+                with self.assertRaisesRegex(ValueError,'Current release files differ'):w.sync()
+                manifest_path.write_bytes(original_manifest)
+                w.sync()
                 with patch.object(w,'get',lambda url:io.BytesIO(json.dumps(release('v1.7.8')).encode())):
                     with self.assertRaisesRegex(ValueError,'downgrade'):w.sync()
 if __name__=='__main__':unittest.main()
