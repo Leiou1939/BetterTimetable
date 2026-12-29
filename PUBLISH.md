@@ -9,6 +9,8 @@ BetterTimetable 使用 GitHub Actions 自动构建及发布 Android 安装包，
 3. 提交改动并推送至默认分支。GitHub Actions 会编译 APK、生成更新清单和可用的差分补丁，然后创建对应 Release。
 4. 在 Actions 确认构建成功，在 Releases 检查版本、发布说明和附件。
 
+验收构建：在 Actions 手动运行 Build & Release，保持 preview=true，并填写验收版本和内部版本号。该运行只上传短期 Actions artifact，不创建 Release、不修改 VERSION，也不触发应用内更新。公开仓库的 Actions 附件可能被有仓库读取权限的人下载；如需完全私下验收，应在本机签名构建。
+
 同一版本已正式发布时不应重新覆盖附件。后续修改请提升版本号，以免影响差分更新和已安装用户。
 
 ## 发布附件

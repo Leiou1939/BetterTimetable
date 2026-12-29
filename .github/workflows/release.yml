@@ -11,6 +11,19 @@ on:
   push:
     branches: [main, master]
   workflow_dispatch:
+    inputs:
+      preview:
+        description: 'Build a signed preview only (no Release)'
+        type: boolean
+        default: true
+      preview_version:
+        description: 'Preview version name'
+        type: string
+        default: '1.7.9'
+      preview_code:
+        description: 'Preview Android versionCode'
+        type: string
+        default: '17079'
 
 concurrency:
   group: bettertimetable-release-${{ github.ref }}
@@ -41,6 +54,10 @@ jobs:
 
       - name: 读取版本号
         id: version
+        env:
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}
+          PREVIEW_NAME: ${{ inputs.preview_version }}
+          PREVIEW_CODE: ${{ inputs.preview_code }}
         run: |
           # 去掉 BOM（0xEF 0xBB 0xBF）和空白：Windows 编辑器很容易写出带 BOM 的版本号
           VERSION=$(cat VERSION | tr -d '\357\273\277' | tr -d '[:space:]')
@@ -53,6 +70,11 @@ jobs:
           else
             CODE=$((MAJOR * 10000 + MINOR * 1000 + PATCH))
           fi
+          if [[ "$PREVIEW" == "true" ]]; then
+            [[ "$PREVIEW_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$PREVIEW_CODE" =~ ^[0-9]+$ ]] || exit 1
+            VERSION="$PREVIEW_NAME"
+            CODE="$PREVIEW_CODE"
+          fi
           echo "name=$VERSION" >> $GITHUB_OUTPUT
           echo "code=$CODE" >> $GITHUB_OUTPUT
           echo "tag=v$VERSION" >> $GITHUB_OUTPUT
@@ -63,7 +85,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}
         run: |
+          if [[ "$PREVIEW" == "true" ]]; then
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "published=true" >> "$GITHUB_OUTPUT"
             echo "$TAG 已发布，保留原附件"
@@ -138,8 +165,17 @@ jobs:
              "dist/timetable-${{ steps.version.outputs.name }}.apk"
           ls -lh dist
 
+      - name: 保存验收 APK（仅 Actions 附件）
+        if: github.event_name == 'workflow_dispatch' && inputs.preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: timetable-signing-preview-${{ steps.version.outputs.name }}
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 3
+
       - name: 生成差量补丁
-        if: steps.existing.outputs.published == 'false'
+        if: steps.existing.outputs.published == 'false' && !(github.event_name == 'workflow_dispatch' && inputs.preview)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
@@ -168,7 +204,7 @@ jobs:
           ls -lh dist
 
       - name: 发布 Release
-        if: steps.existing.outputs.published == 'false'
+        if: steps.existing.outputs.published == 'false' && !(github.event_name == 'workflow_dispatch' && inputs.preview)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
