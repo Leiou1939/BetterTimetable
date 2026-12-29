@@ -160,21 +160,23 @@ def sync(check=False):
 
 def publish(meta):
     html=render((CONFIG/'template.html').read_text(),meta)
-    manifest=(json.dumps(meta,ensure_ascii=False,sort_keys=True)+'\n').encode()
+    # Use exact UTF-8 bytes throughout: read_text() normalizes CRLF in release notes.
+    html_bytes=html.encode('utf-8')
+    manifest=(json.dumps(meta,ensure_ascii=False,sort_keys=True)+'\n').encode('utf-8')
     if len(manifest)>64*1024: raise ValueError('Manifest exceeds app limit')
-    release_dir=meta['tag']+'-'+hashlib.sha256(html.encode()+manifest+sha(CONFIG/'logo.svg').encode()).hexdigest()[:20]
+    release_dir=meta['tag']+'-'+hashlib.sha256(html_bytes+manifest+sha(CONFIG/'logo.svg').encode()).hexdigest()[:20]
     target=MANAGED/'releases'/release_dir
     if (MANAGED/'current').resolve()==target:
-        if (target/'index.html').read_text()!=html or (target/'release.json').read_bytes()!=manifest or sha(target/'logo.svg')!=sha(CONFIG/'logo.svg'):
+        if (target/'index.html').read_bytes()!=html_bytes or (target/'release.json').read_bytes()!=manifest or sha(target/'logo.svg')!=sha(CONFIG/'logo.svg'):
             raise ValueError('Current release files differ from validated content')
         print('Already current, hash verified:',meta['tag']); return
     if target.exists():
-        if (target/'index.html').read_text()!=html or json.loads((target/'release.json').read_text())!=meta or sha(target/'logo.svg')!=sha(CONFIG/'logo.svg'):
+        if (target/'index.html').read_bytes()!=html_bytes or (target/'release.json').read_bytes()!=manifest or sha(target/'logo.svg')!=sha(CONFIG/'logo.svg'):
             raise ValueError('Existing release directory conflicts; retaining current release')
     else:
         with tempfile.TemporaryDirectory(prefix='.stage-',dir=MANAGED/'releases') as tmp:
             stage=Path(tmp)/'site'; stage.mkdir(mode=0o755)
-            (stage/'index.html').write_text(html)
+            (stage/'index.html').write_bytes(html_bytes)
             shutil.copyfile(CONFIG/'logo.svg',stage/'logo.svg')
             (stage/'release.json').write_bytes(manifest)
             stage.rename(target)
@@ -188,7 +190,7 @@ def publish(meta):
     atomic_current('releases/'+release_dir)
     try:
         p=subprocess.run(['/usr/bin/curl','-fsS','--max-time','20','https://bettertimetable.top/'],check=True,capture_output=True)
-        if p.stdout != html.encode(): raise ValueError('Published HTML differs from validated bytes')
+        if p.stdout != html_bytes: raise ValueError('Published HTML differs from validated bytes')
         p=subprocess.run(['/usr/bin/curl','-fsS','--max-time','20','https://bettertimetable.top/release.json'],check=True,capture_output=True)
         if p.stdout!=manifest: raise ValueError('Published manifest differs from validated bytes')
     except Exception:
