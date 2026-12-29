@@ -1,4 +1,4 @@
-# 推送默认分支或手动触发即可编译并发布 GitHub Release，App 内的「检查更新」会读到这个 Release。
+# 推送默认分支或手动触发即可编译并发布 GitHub Release，官网同步服务读取正式 Release；App 只访问官网。
 #
 # 版本号策略：仓库里的 VERSION 文件说了算（例如 1.2）
 #   versionName = VERSION              ← App 显示 & 新旧比较都用它

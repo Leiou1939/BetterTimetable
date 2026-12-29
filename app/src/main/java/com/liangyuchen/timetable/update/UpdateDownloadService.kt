@@ -25,7 +25,7 @@ import java.io.File
 /**
  * 后台下载更新：前台服务 + 通知栏进度。
  *
- * 放到服务里做的原因：GitHub 下载可能要好几分钟，用户切到别的应用时
+ * 放到服务里做的原因：下载可能需要一定时间，用户切到别的应用时
  * Activity 里的协程会被系统干掉；前台服务能保证下载继续，并通过通知栏
  * 显示进度，下载完成后点通知直接进安装流程。
  */
@@ -52,16 +52,9 @@ class UpdateDownloadService : Service() {
             title = intent.getStringExtra(EXTRA_TITLE) ?: tag,
             notes = "",
             apkUrl = intent.getStringExtra(EXTRA_URL) ?: "",
-            apkAssetId = intent.getLongExtra(EXTRA_ASSET_ID, 0L),
             apkSize = intent.getLongExtra(EXTRA_SIZE, 0L),
             publishedAt = "",
             apkSha256 = intent.getStringExtra("apkSha256") ?: "",
-            patchFromSha256 = intent.getStringExtra("patchFromSha256") ?: "",
-            patchToSha256 = intent.getStringExtra("patchToSha256") ?: "",
-            patchUrl = intent.getStringExtra("patchUrl") ?: "",
-            patchAssetId = intent.getLongExtra("patchAssetId", 0L),
-            patchSize = intent.getLongExtra("patchSize", 0L),
-            htmlUrl = intent.getStringExtra(EXTRA_HTML) ?: "",
         )
 
         startForegroundCompat(progressNotification(0, 0, 0))
@@ -74,16 +67,7 @@ class UpdateDownloadService : Service() {
             var lastTime = 0L
             var lastBytes = 0L
             try {
-                // ---- 优先走差量补丁：只下载变化的部分，本地还原成完整包
-                val patched = tryPatch(info) { done, total, pct ->
-                    UpdateProgress.update(pct)
-                    val now = System.currentTimeMillis()
-                    if (now - lastTime > 800) {
-                        lastTime = now
-                        notify(progressNotification(pct, done, total))
-                    }
-                }
-                val apk = patched ?: UpdateChecker.downloadApk(this@UpdateDownloadService, info) { done, total ->
+                val apk = UpdateChecker.downloadApk(this@UpdateDownloadService, info) { done, total ->
                     val pct = if (total > 0) ((done * 100) / total).toInt() else 0
                     UpdateProgress.update(pct)
                     val now = System.currentTimeMillis()
@@ -114,45 +98,6 @@ class UpdateDownloadService : Service() {
         scope = null
         running = false
         super.onDestroy()
-    }
-
-    /**
-     * 尝试用补丁更新：本机安装包的 sha256 必须与补丁记录的"来源"一致，
-     * 还原后还要与"目标"一致，任何一步不对就返回 null（调用方改用整包下载）。
-     */
-    private fun tryPatch(
-        info: UpdateInfo,
-        onProgress: (done: Long, total: Long, percent: Int) -> Unit,
-    ): File? {
-        if (!info.hasPatch) return null
-        val installed = File(applicationInfo.sourceDir)
-        if (!installed.exists()) return null
-        val localSha = runCatching { BsPatch.sha256(installed) }.getOrNull() ?: return null
-        if (localSha != info.patchFromSha256) return null      // 本机这版不是补丁对应的来源
-
-        val patchFile = runCatching {
-            UpdateChecker.downloadAsset(
-                context = this,
-                url = info.patchUrl,
-                assetId = info.patchAssetId,
-                expectedSize = info.patchSize,
-                fileName = "patch-${info.tag}.ttpatch",
-            ) { done, total ->
-                val pct = if (total > 0) ((done * 100) / total).toInt() else 0
-                onProgress(done, total, pct)
-            }
-        }.getOrNull() ?: return null
-
-        val target = File(File(cacheDir, "update").apply { mkdirs() }, "timetable-${info.tag}.apk")
-        val ok = runCatching { BsPatch.apply(installed, patchFile, target) }.getOrNull()
-        runCatching { patchFile.delete() }
-        val expect = info.patchToSha256.ifEmpty { info.apkSha256 }
-        return if (ok != null && (expect.isEmpty() || ok == expect)) {
-            target
-        } else {
-            runCatching { target.delete() }
-            null
-        }
     }
 
     // ------------------------------------------------------------ 通知
@@ -219,7 +164,7 @@ class UpdateDownloadService : Service() {
         val install = installPendingIntent(apk)
         val n = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("课程表 ${info.tag} 下载完成")
+            .setContentTitle("星启课表 ${info.tag} 下载完成")
             .setContentText("点这里安装更新")
             .setAutoCancel(true)
             .setOngoing(false)
@@ -309,10 +254,8 @@ class UpdateDownloadService : Service() {
         private const val EXTRA_TAG = "tag"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_URL = "url"
-        private const val EXTRA_ASSET_ID = "asset_id"
         private const val EXTRA_SIZE = "size"
         private const val EXTRA_VERSION_CODE = "version_code"
-        private const val EXTRA_HTML = "html"
 
         /** 是否已有下载在跑。 */
         fun isRunning(): Boolean = running
@@ -324,16 +267,9 @@ class UpdateDownloadService : Service() {
                 putExtra(EXTRA_TAG, info.tag)
                 putExtra(EXTRA_TITLE, info.title)
                 putExtra(EXTRA_URL, info.apkUrl)
-                putExtra(EXTRA_ASSET_ID, info.apkAssetId)
                 putExtra(EXTRA_SIZE, info.apkSize)
                 putExtra(EXTRA_VERSION_CODE, info.versionCode)
                 putExtra("apkSha256", info.apkSha256)
-                putExtra("patchFromSha256", info.patchFromSha256)
-                putExtra("patchToSha256", info.patchToSha256)
-                putExtra("patchUrl", info.patchUrl)
-                putExtra("patchAssetId", info.patchAssetId)
-                putExtra("patchSize", info.patchSize)
-                putExtra(EXTRA_HTML, info.htmlUrl)
             }
             ContextCompat.startForegroundService(context, intent)
         }

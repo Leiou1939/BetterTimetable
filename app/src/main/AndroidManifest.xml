@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- Android 13+ 展示同步结果通知 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- 检查更新：访问 GitHub Releases -->
+    <!-- 手动检查更新：访问星启课表官网 HTTPS -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- 应用内下载并安装新版本 -->

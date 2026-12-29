@@ -135,12 +135,8 @@ import com.liangyuchen.timetable.data.SyncSettings
 import com.liangyuchen.timetable.data.SyncPrefs
 import com.liangyuchen.timetable.school.School
 import com.liangyuchen.timetable.data.at
-import com.liangyuchen.timetable.update.UpdateInfo
 import com.liangyuchen.timetable.update.UpdateDialog
 import com.liangyuchen.timetable.update.UpdateChecker
-import com.liangyuchen.timetable.update.AutoUpdateCheck
-import com.liangyuchen.timetable.update.UpdateAvailableDialog
-import com.liangyuchen.timetable.update.UpdateSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -195,27 +191,6 @@ fun TimetableScreen(
     var showFeedback by remember { mutableStateOf(false) }
     var showSchoolRequest by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
-    var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
-    var updateToInstall by remember { mutableStateOf<UpdateInfo?>(null) }
-
-    // 启动时自动检查：有新版本就弹窗（版本号 + 更新内容 + 立即更新/下次再说）
-    AutoUpdateCheck(context = context) { info ->
-        pendingUpdate = info
-    }
-    pendingUpdate?.let { info ->
-        UpdateAvailableDialog(
-            info = info,
-            onUpdate = {
-                pendingUpdate = null
-                updateToInstall = info          // 进对话框后直接开始下载，不用再点一次
-                showUpdateDialog = true
-            },
-            onLater = {
-                UpdateSettings.markSkipped(context, info.versionCode)
-                pendingUpdate = null
-            },
-        )
-    }
 
     // 选择课表 PDF 并导入
     val pdfPicker = rememberLauncherForActivityResult(
@@ -660,10 +635,8 @@ fun TimetableScreen(
     if (showUpdateDialog) {
         UpdateDialog(
             context = context,
-            autoStartInfo = updateToInstall,
             onDismiss = {
                 showUpdateDialog = false
-                updateToInstall = null
             },
         )
     }

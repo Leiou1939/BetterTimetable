@@ -1,6 +1,6 @@
 # 发布指南
 
-BetterTimetable 使用 GitHub Actions 自动构建及发布 Android 安装包，应用内更新读取仓库的 GitHub Releases。
+BetterTimetable 使用 GitHub Actions 自动构建及发布 Android 安装包，官网服务器验证并同步 GitHub 的正式 Release；应用内更新只读取官网发布清单 `https://bettertimetable.top/release.json` 并下载同域名 `/downloads/` 下的 APK。启动时不自动检查。
 
 ## 发布新版本
 
@@ -21,7 +21,7 @@ BetterTimetable 使用 GitHub Actions 自动构建及发布 Android 安装包，
 | `patch-<版本号>.ttpatch` | 基于指定旧安装包生成的差分补丁（可选） |
 | `update.json` | 安装包哈希、补丁大小及来源哈希 |
 
-差分更新仅在安装包哈希匹配时使用；应用在本机还原完整 APK 并验证哈希。补丁不适用时自动回退整包下载。
+现阶段官网更新仅提供完整 APK；旧版 GitHub Releases 保留既有差分附件机制。新版 App 校验官网清单中的大小、SHA-256、包名、版本代码，并验证 APK 签名与已安装的新正式签名一致。官网不可用时不回退 GitHub。
 
 ## 签名与反馈
 
@@ -44,12 +44,12 @@ BetterTimetable 使用 GitHub Actions 自动构建及发布 Android 安装包，
 
 轮换链仅为旧证书保留 installed-data 权限（允许覆盖安装后继承数据），禁止旧证书的 rollback、shared UID、signature permission 和 auth 权限。旧签名私钥不得上传到 CI；只在受控设备上生成一次轮换证明。后续正式版始终使用新私钥和同一轮换链。调试、本地签名产物均不得作为正式轮换更新分发。
 
-验收时保留 1.7.8，先录入样例课表并设置提醒，分别在 Android 9、12/12L、13 及更高版本上覆盖安装测试包；确认原数据、设置、日历提醒及应用内下载更新正常。签名轮换尚未完成前，不能将旧密钥视为安全。
+验收时保留 1.7.8，先录入样例课表并设置提醒，分别在 Android 9、12/12L、13 及更高版本上覆盖安装测试包；确认原数据、设置、日历提醒及应用内下载更新正常。签名轮换尚未完成前，不能将旧密钥视为安全。官网同步服务目前固定信任 1.7.8 的旧证书；发布轮换版本前必须在服务器端独立配置新正式证书指纹，不能仅信任旧证书签出的任意轮换证明，并验证新版 APK 已同步及官网清单一致。
 
 公开 APK 使用浏览器预填 GitHub Issue 的反馈方式，避免把 GitHub 写入令牌打包进安装包。用户可自行检查内容后完成提交。
 
 ## 排查
 
 - 构建失败时，先检查 Actions 中失败步骤的日志、SDK 与 Gradle 配置。
-- 下载失败时，可在 [Releases](https://github.com/Leiou1939/BetterTimetable/releases/latest) 手动获取完整安装包。
+- 下载失败时，可在 [官方网站](https://bettertimetable.top) 手动获取完整安装包。
 - 若本地测试版本的显示版本号高于正式版，应用内自动更新可能不提示；可手动安装内部版本号更高且签名一致的正式 APK。

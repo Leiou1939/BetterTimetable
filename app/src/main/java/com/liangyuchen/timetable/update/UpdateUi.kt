@@ -22,7 +22,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import com.liangyuchen.timetable.ui.PressOutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import com.liangyuchen.timetable.ui.PressTextButton
 import androidx.compose.runtime.Composable
@@ -42,14 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun UpdateInfo.sizeHint(): String {
-    fun mb(bytes: Long) = "%.1f MB".format(bytes / 1048576.0)
-    return when {
-        hasPatch && apkSize > 0 -> " · 全量 ${mb(apkSize)}，匹配时仅下载 ${mb(patchSize)}"
-        apkSize > 0 -> " · ${mb(apkSize)}"
-        else -> ""
-    }
-}
+private fun UpdateInfo.sizeHint(): String = " · %.1f MB".format(apkSize / 1048576.0)
 
 /** 更新流程的状态机。 */
 private sealed interface UpdateState {
@@ -62,77 +54,14 @@ private sealed interface UpdateState {
     data class Failed(val message: String) : UpdateState
 }
 
-/**
- * 「发现新版本」弹窗：写清版本号与更新内容，让用户选「立即更新」或「下次再说」。
- *
- * 启动时自动弹出，也可以从设置里手动打开。
- */
-@Composable
-fun UpdateAvailableDialog(
-    info: UpdateInfo,
-    onUpdate: () -> Unit,
-    onLater: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onLater,
-        title = {
-            Column {
-                Text("发现新版本", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    text = "${info.title.ifBlank { info.tag }}（${info.tag}）" +
-                        info.sizeHint(),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = "当前版本 ${UpdateChecker.localVersionName()}" +
-                        "（${UpdateChecker.localVersionCode()}）",
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        text = {
-            Column(modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
-                Text("更新内容", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = info.notes.ifBlank { "本次没有填写更新说明。" },
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                )
-            }
-        },
-        confirmButton = {
-            PressButton(onClick = onUpdate) { Text("立即更新") }
-        },
-        dismissButton = {
-            PressTextButton(onClick = onLater) { Text("下次再说") }
-        },
-    )
-}
-
-/**
- * 检查更新对话框：查 GitHub Releases → 下载 APK → 调起系统安装。
- *
- * - 打开即开始检查（仓库地址已在 APK 里写好，不需要用户输入）；
- * - 只有在**没有内置地址**时，才显示输入框让用户手填；
- * - [autoStartInfo] 不为空时（用户点了「立即更新」），直接开始下载。
- */
+/** 仅由用户在关于页手动打开：查询官网发布清单并下载 APK。 */
 @Composable
 fun UpdateDialog(
     context: Context,
-    autoStartInfo: UpdateInfo? = null,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val bakedRepo = remember { UpdateChecker.repo(context) }
-    var repo by remember { mutableStateOf(bakedRepo) }
     var state by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
-    /** 记住最近的 Release 页面，下载失败时可以手动去下。 */
-    var latestHtmlUrl by remember { mutableStateOf(autoStartInfo?.htmlUrl) }
-    var started by remember { mutableStateOf(false) }
 
     fun startDownload(info: UpdateInfo) {
         runCatching { UpdateDownloadService.start(context, info) }
@@ -149,12 +78,11 @@ fun UpdateDialog(
         scope.launch {
             state = try {
                 val info = withContext(Dispatchers.IO) {
-                    UpdateChecker.checkForUpdate(context, repo)
+                    UpdateChecker.checkForUpdate(context)
                 }
                 if (info == null) {
                     UpdateState.Latest(UpdateChecker.localVersionName())
                 } else {
-                    latestHtmlUrl = info.htmlUrl
                     UpdateState.Found(info)
                 }
             } catch (t: Throwable) {
@@ -163,12 +91,8 @@ fun UpdateDialog(
         }
     }
 
-    // 打开就查（或直接下载），不用再点一次按钮
-    LaunchedEffect(Unit) {
-        if (started) return@LaunchedEffect
-        started = true
-        if (autoStartInfo != null) startDownload(autoStartInfo) else startCheck()
-    }
+    // 只有手动打开此对话框才检查更新。
+    LaunchedEffect(Unit) { startCheck() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -189,28 +113,15 @@ fun UpdateDialog(
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
-                // 只有没内置仓库地址时才让用户填
-                if (bakedRepo.isBlank()) {
-                    OutlinedTextField(
-                        value = repo,
-                        onValueChange = { repo = it.trim() },
-                        label = { Text("GitHub 仓库（用户名/仓库名）", fontSize = 11.sp) },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                } else {
-                    Text(
-                        text = "更新源：$bakedRepo",
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                    )
-                }
+                Text(
+                    text = "更新源：星启课表官网",
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                )
 
                 when (val s = state) {
                     is UpdateState.Idle, is UpdateState.Checking ->
@@ -235,8 +146,7 @@ fun UpdateDialog(
                         Spacer(Modifier.height(8.dp))
                         PressOutlinedButton(
                             onClick = {
-                                val url = latestHtmlUrl
-                                    ?: "https://github.com/$bakedRepo/releases"
+                                val url = UpdateChecker.WEBSITE
                                 runCatching {
                                     context.startActivity(
                                         android.content.Intent(
@@ -247,7 +157,7 @@ fun UpdateDialog(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("在浏览器中打开发布页", fontSize = 12.sp) }
+                        ) { Text("打开官方网站", fontSize = 12.sp) }
                     }
 
                     is UpdateState.Found -> {
@@ -292,7 +202,7 @@ fun UpdateDialog(
                             if (!ApkInstaller.canInstall(context)) {
                                 Spacer(Modifier.height(10.dp))
                                 Text(
-                                    text = "系统需要你允许「课程表」安装应用。点下面的按钮，会直接打开这个开关。",
+                                    text = "系统需要你允许「星启课表」安装应用。点下面的按钮，会直接打开这个开关。",
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.error,
                                 )
@@ -357,25 +267,4 @@ fun UpdateDialog(
             PressTextButton(onClick = onDismiss) { Text("关闭") }
         },
     )
-}
-
-/**
- * 启动时的静默检查：有新版本就把结果交给界面弹窗。
- * 「下次再说」过的版本不会再提示（除非出了更新的版本）。
- */
-@Composable
-fun AutoUpdateCheck(
-    context: Context,
-    onUpdateFound: (UpdateInfo) -> Unit,
-) {
-    LaunchedEffect(Unit) {
-        if (!UpdateSettings.autoCheck(context)) return@LaunchedEffect
-        val repo = UpdateChecker.repo(context)
-        if (!repo.contains('/')) return@LaunchedEffect
-        val info = runCatching {
-            withContext(Dispatchers.IO) { UpdateChecker.checkForUpdate(context) }
-        }.getOrNull() ?: return@LaunchedEffect
-        if (info.versionCode <= UpdateSettings.skippedVersionCode(context)) return@LaunchedEffect
-        onUpdateFound(info)
-    }
 }
