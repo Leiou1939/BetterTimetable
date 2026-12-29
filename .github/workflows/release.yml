@@ -1,234 +1,55 @@
-# 推送默认分支或手动触发即可编译并发布 GitHub Release，官网同步服务读取正式 Release；App 只访问官网。
-#
-# 版本号策略：仓库里的 VERSION 文件说了算（例如 1.2）
-#   versionName = VERSION              ← App 显示 & 新旧比较都用它
-#   versionCode = 主*10000+次*1000+修订 ← 只用于 Android 允许覆盖安装
-#   tag         = vVERSION             ← 例如 v1.2
-# 发新版时更新 VERSION、VERSION_CODE 和正式发布说明，再 push。
-name: Build & Release
+# Build an unsigned release artifact. Official releases must be signed offline,
+# verified against the pinned public production certificate, and uploaded separately.
+name: Build unsigned release
 
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
-    inputs:
-      preview:
-        description: 'Build a signed preview only (no Release)'
-        type: boolean
-        default: true
-      preview_version:
-        description: 'Preview version name'
-        type: string
-        default: '1.7.9'
-      preview_code:
-        description: 'Preview Android versionCode'
-        type: string
-        default: '17079'
-
-concurrency:
-  group: bettertimetable-release-${{ github.ref }}
-  cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: bettertimetable-unsigned-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: 拉取代码
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          fetch-depth: 0        # 需要完整历史来生成更新内容
-
-      - name: 配置 JDK 17
-        uses: actions/setup-java@v4
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: 配置 Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
         with:
           gradle-version: '8.9'
-
-      - name: 读取版本号
-        id: version
-        env:
-          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}
-          PREVIEW_NAME: ${{ inputs.preview_version }}
-          PREVIEW_CODE: ${{ inputs.preview_code }}
-        run: |
-          # 去掉 BOM（0xEF 0xBB 0xBF）和空白：Windows 编辑器很容易写出带 BOM 的版本号
-          VERSION=$(cat VERSION | tr -d '\357\273\277' | tr -d '[:space:]')
-          MAJOR=$(echo "$VERSION" | cut -d. -f1)
-          MINOR=$(echo "$VERSION" | cut -d. -f2); MINOR=${MINOR:-0}
-          PATCH=$(echo "$VERSION" | cut -d. -f3); PATCH=${PATCH:-0}
-          # 有 VERSION_CODE 文件时以它为准（保证能覆盖手机上已装的更高 versionCode）
-          if [ -f VERSION_CODE ]; then
-            CODE=$(cat VERSION_CODE | tr -d '\357\273\277' | tr -d '[:space:]')
-          else
-            CODE=$((MAJOR * 10000 + MINOR * 1000 + PATCH))
-          fi
-          if [[ "$PREVIEW" == "true" ]]; then
-            [[ "$PREVIEW_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$PREVIEW_CODE" =~ ^[0-9]+$ ]] || exit 1
-            VERSION="$PREVIEW_NAME"
-            CODE="$PREVIEW_CODE"
-          fi
-          echo "name=$VERSION" >> $GITHUB_OUTPUT
-          echo "code=$CODE" >> $GITHUB_OUTPUT
-          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
-          echo "本次版本：$VERSION（versionCode $CODE，tag v$VERSION）"
-
-      - name: 检查版本是否已发布
-        id: existing
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.version.outputs.tag }}
-          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}
-        run: |
-          if [[ "$PREVIEW" == "true" ]]; then
-            echo "published=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "published=true" >> "$GITHUB_OUTPUT"
-            echo "$TAG 已发布，保留原附件"
-          else
-            echo "published=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: 编译并验证正式签名 APK
-        if: steps.existing.outputs.published == 'false'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
-          LINEAGE_BASE64: ${{ secrets.ANDROID_RELEASE_LINEAGE_BASE64 }}
-          TIMETABLE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
-          TIMETABLE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
-          TIMETABLE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
-          TIMETABLE_CERT_SHA256: ${{ secrets.ANDROID_RELEASE_CERT_SHA256 }}
-          APP_VERSION_CODE: ${{ steps.version.outputs.code }}
-          APP_VERSION_NAME: ${{ steps.version.outputs.name }}
+      - name: Build unsigned APK
         run: |
           set -euo pipefail
-          umask 077
-          for var in KEYSTORE_BASE64 LINEAGE_BASE64 TIMETABLE_STORE_PASSWORD TIMETABLE_KEY_ALIAS TIMETABLE_KEY_PASSWORD TIMETABLE_CERT_SHA256; do
-            if [ -z "${!var:-}" ]; then
-              echo "::error::Missing release signing secret: $var"
-              exit 1
-            fi
-          done
-          export TIMETABLE_STORE_FILE="$(mktemp "$RUNNER_TEMP/timetable-release.XXXXXX")"
-          LINEAGE_FILE="$(mktemp "$RUNNER_TEMP/timetable-lineage.XXXXXX")"
-          trap 'rm -f "$TIMETABLE_STORE_FILE" "$LINEAGE_FILE"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$TIMETABLE_STORE_FILE"
-          printf '%s' "$LINEAGE_BASE64" | base64 --decode > "$LINEAGE_FILE"
-          unset KEYSTORE_BASE64 LINEAGE_BASE64
-          gradle assembleRelease --stacktrace \
-            -PappMinSdk=28 \
-            -PappVersionCode="$APP_VERSION_CODE" \
-            -PappVersionName="$APP_VERSION_NAME" \
-            -PupdateRepo="$GITHUB_REPOSITORY" \
-            -PfeedbackToken=
-          APK=app/build/outputs/apk/release/app-release.apk
+          VERSION="$(tr -d '\357\273\277[:space:]' < VERSION)"
+          CODE="$(tr -d '\357\273\277[:space:]' < VERSION_CODE)"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$CODE" =~ ^[0-9]+$ ]]
+          gradle assembleRelease --stacktrace -PofflineUnsignedRelease=true \
+            -PappMinSdk=28 -PappVersionCode="$CODE" -PappVersionName="$VERSION" \
+            -PupdateRepo="$GITHUB_REPOSITORY" -PfeedbackToken=
+          APK=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$APK"
           APKSIGNER="$(find "${ANDROID_HOME:?}/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          test -x "$APKSIGNER"
-          # Only the new key signs the release; Android 9+ obtains old-data
-          # continuity from the signed lineage, not from the exposed private key.
-          ROTATED="app/build/outputs/apk/release/app-rotated.apk"
-          "$APKSIGNER" sign --ks "$TIMETABLE_STORE_FILE" \
-            --ks-key-alias "$TIMETABLE_KEY_ALIAS" \
-            --ks-pass env:TIMETABLE_STORE_PASSWORD \
-            --key-pass env:TIMETABLE_KEY_PASSWORD \
-            --lineage "$LINEAGE_FILE" --rotation-min-sdk-version 28 \
-            --min-sdk-version 28 --v1-signing-enabled false \
-            --v2-signing-enabled false --v3-signing-enabled true \
-            --out "$ROTATED" "$APK"
-          mv "$ROTATED" "$APK"
-          "$APKSIGNER" verify --min-sdk-version 28 --print-certs "$APK" >/dev/null
-          REPORT="$("$APKSIGNER" verify --min-sdk-version 28 --max-sdk-version 28 --print-certs "$APK")"
-          "$APKSIGNER" lineage --in "$APK" --print-certs | python3 tools/verify_rotation_lineage.py
-          ACTUAL="$(printf '%s\n' "$REPORT" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]')"
-          EXPECTED="$(printf '%s' "$TIMETABLE_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          if [[ ! "$ACTUAL" =~ ^[0-9a-f]{64}$ || "$ACTUAL" != "$EXPECTED" || "$ACTUAL" == "006324a8f51620ce538ad1adec0a12f6da1f99e54a736e71d321a4ad8e6cc770" ]]; then
-            echo "::error::Release APK certificate verification failed"
+          if "$APKSIGNER" verify "$APK"; then
+            echo "::error::The offline build unexpectedly contains a valid signer"
             exit 1
           fi
-          echo "Release APK signing certificate verified."
-
-      - name: 准备发布文件
-        if: steps.existing.outputs.published == 'false'
-        run: |
           mkdir -p dist
-          # 附件名用纯 ASCII：中文名经 gh 上传后会被吃掉（实测变成了 "-1.1.apk"）
-          cp app/build/outputs/apk/release/app-release.apk \
-             "dist/timetable-${{ steps.version.outputs.name }}.apk"
-          ls -lh dist
-
-      - name: 保存验收 APK（仅 Actions 附件）
-        if: github.event_name == 'workflow_dispatch' && inputs.preview
-        uses: actions/upload-artifact@v4
+          cp "$APK" "dist/timetable-$VERSION-unsigned.apk"
+          sha256sum dist/*.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: timetable-signing-preview-${{ steps.version.outputs.name }}
+          name: timetable-unsigned
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 3
-
-      - name: 生成差量补丁
-        if: steps.existing.outputs.published == 'false' && !(github.event_name == 'workflow_dispatch' && inputs.preview)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION_NAME: ${{ steps.version.outputs.name }}
-        run: |
-          mkdir -p prev
-          APK="dist/timetable-$VERSION_NAME.apk"
-          PATCH="dist/patch-$VERSION_NAME.ttpatch"
-          PREV=$(gh release list --limit 1 --json tagName --jq '.[0].tagName' 2>/dev/null || true)
-          echo "上一个版本：$PREV"
-          if [ -n "$PREV" ]; then
-            gh release download "$PREV" --pattern '*.apk' --dir prev 2>/dev/null || true
-            OLD=$(ls prev/*.apk 2>/dev/null | head -1 || true)
-            if [ -n "$OLD" ]; then
-              python3 tools/make_patch.py "$OLD" "$APK" "$PATCH" || rm -f "$PATCH"
-            fi
-          fi
-          if [ -f "$PATCH" ] && [ "$(stat -c%s "$PATCH")" -ge "$(stat -c%s "$APK")" ]; then
-            rm -f "$PATCH"
-          fi
-          if [ -f "$PATCH" ]; then
-            python3 tools/make_update_json.py "$VERSION_NAME" "$APK" "$PATCH" > dist/update.json
-          else
-            python3 tools/make_update_json.py "$VERSION_NAME" "$APK" > dist/update.json
-          fi
-          cat dist/update.json
-          ls -lh dist
-
-      - name: 发布 Release
-        if: steps.existing.outputs.published == 'false' && !(github.event_name == 'workflow_dispatch' && inputs.preview)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.version.outputs.tag }}
-          VERSION_NAME: ${{ steps.version.outputs.name }}
-        run: |
-          # 更新内容 = 上次发布以来的提交标题，App 的「发现新版本」弹窗直接显示这段
-          PREV=$(git tag --sort=-creatordate | head -1 || true)
-          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD"; fi
-          # 过滤掉"未推送/仅本地构建"这类临时字样，发布日志只留改动内容
-          NOTES=$(git log --pretty=format:'- %s' "$RANGE" | head -40 \
-            | sed -e 's/（仅本地构建，未推送）//g' -e 's/（仅本地构建）//g' -e 's/（未推送）//g')
-          if [ -z "$NOTES" ]; then NOTES="- 常规更新"; fi
-          RELEASE_NOTES=".github/release-notes/$VERSION_NAME.md"
-          if [ -f "$RELEASE_NOTES" ]; then
-            cp "$RELEASE_NOTES" notes.md
-          else
-            printf '%s\n' "$NOTES" > notes.md
-          fi
-          echo "----- 更新内容 -----"; cat notes.md
-          # APK + 差量补丁 + update.json 一起上传
-          shopt -s nullglob
-          FILES=(dist/*.apk dist/*.ttpatch dist/update.json)
-          printf "上传：%s\n" "${FILES[@]}"
-          gh release create "$TAG" "${FILES[@]}" \
-            --title "BetterTimetable $VERSION_NAME 正式版" \
-            --target "$GITHUB_SHA" --latest \
-            --notes-file notes.md

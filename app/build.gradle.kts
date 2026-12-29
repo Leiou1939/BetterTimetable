@@ -28,6 +28,8 @@ val releaseStorePassword = signingValue("TIMETABLE_STORE_PASSWORD")
 val releaseKeyAlias = signingValue("TIMETABLE_KEY_ALIAS")
 val releaseKeyPassword = signingValue("TIMETABLE_KEY_PASSWORD")
 val releaseCertSha256 = signingValue("TIMETABLE_CERT_SHA256")?.replace(":", "")?.lowercase()
+// Deliberate unsigned builds for offline signing; never used to publish directly.
+val offlineUnsignedRelease = project.findProperty("offlineUnsignedRelease") == "true"
 val releaseSigningConfigured = listOf(
     releaseStore, releaseStorePassword, releaseKeyAlias, releaseKeyPassword, releaseCertSha256
 ).all { it != null }
@@ -49,7 +51,7 @@ android {
 
     // Debug uses the local Android SDK debug key, never a shared repository key.
     signingConfigs {
-        if (releaseSigningConfigured) {
+        if (releaseSigningConfigured && !offlineUnsignedRelease) {
             create("release") {
                 storeFile = file(requireNotNull(releaseStore))
                 storePassword = releaseStorePassword
@@ -101,6 +103,10 @@ android {
 // Fail closed for release builds, including direct packaging tasks.
 val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
     doLast {
+        if (offlineUnsignedRelease) {
+            check(!releaseSigningConfigured) { "Offline unsigned mode must not receive signing credentials." }
+            return@doLast
+        }
         check(releaseSigningConfigured) {
             "Release signing is not configured. Supply the private release keystore, credentials and expected certificate SHA-256."
         }
