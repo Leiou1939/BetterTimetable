@@ -75,6 +75,7 @@ jobs:
         if: steps.existing.outputs.published == 'false'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          LINEAGE_BASE64: ${{ secrets.ANDROID_RELEASE_LINEAGE_BASE64 }}
           TIMETABLE_STORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_STORE_PASSWORD }}
           TIMETABLE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           TIMETABLE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
@@ -84,17 +85,20 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          for var in KEYSTORE_BASE64 TIMETABLE_STORE_PASSWORD TIMETABLE_KEY_ALIAS TIMETABLE_KEY_PASSWORD TIMETABLE_CERT_SHA256; do
+          for var in KEYSTORE_BASE64 LINEAGE_BASE64 TIMETABLE_STORE_PASSWORD TIMETABLE_KEY_ALIAS TIMETABLE_KEY_PASSWORD TIMETABLE_CERT_SHA256; do
             if [ -z "${!var:-}" ]; then
               echo "::error::Missing release signing secret: $var"
               exit 1
             fi
           done
           export TIMETABLE_STORE_FILE="$(mktemp "$RUNNER_TEMP/timetable-release.XXXXXX")"
-          trap 'rm -f "$TIMETABLE_STORE_FILE"' EXIT
+          LINEAGE_FILE="$(mktemp "$RUNNER_TEMP/timetable-lineage.XXXXXX")"
+          trap 'rm -f "$TIMETABLE_STORE_FILE" "$LINEAGE_FILE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$TIMETABLE_STORE_FILE"
-          unset KEYSTORE_BASE64
+          printf '%s' "$LINEAGE_BASE64" | base64 --decode > "$LINEAGE_FILE"
+          unset KEYSTORE_BASE64 LINEAGE_BASE64
           gradle assembleRelease --stacktrace \
+            -PappMinSdk=28 \
             -PappVersionCode="$APP_VERSION_CODE" \
             -PappVersionName="$APP_VERSION_NAME" \
             -PupdateRepo="$GITHUB_REPOSITORY" \
@@ -102,7 +106,21 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           APKSIGNER="$(find "${ANDROID_HOME:?}/build-tools" -name apksigner -type f | sort -V | tail -1)"
           test -x "$APKSIGNER"
-          REPORT="$("$APKSIGNER" verify --print-certs "$APK")"
+          # Only the new key signs the release; Android 9+ obtains old-data
+          # continuity from the signed lineage, not from the exposed private key.
+          ROTATED="app/build/outputs/apk/release/app-rotated.apk"
+          "$APKSIGNER" sign --ks "$TIMETABLE_STORE_FILE" \
+            --ks-key-alias "$TIMETABLE_KEY_ALIAS" \
+            --ks-pass env:TIMETABLE_STORE_PASSWORD \
+            --key-pass env:TIMETABLE_KEY_PASSWORD \
+            --lineage "$LINEAGE_FILE" --rotation-min-sdk-version 28 \
+            --min-sdk-version 28 --v1-signing-enabled false \
+            --v2-signing-enabled false --v3-signing-enabled true \
+            --out "$ROTATED" "$APK"
+          mv "$ROTATED" "$APK"
+          "$APKSIGNER" verify --min-sdk-version 28 --print-certs "$APK" >/dev/null
+          REPORT="$("$APKSIGNER" verify --min-sdk-version 28 --max-sdk-version 28 --print-certs "$APK")"
+          "$APKSIGNER" lineage --in "$APK" --print-certs | python3 tools/verify_rotation_lineage.py
           ACTUAL="$(printf '%s\n' "$REPORT" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]')"
           EXPECTED="$(printf '%s' "$TIMETABLE_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           if [[ ! "$ACTUAL" =~ ^[0-9a-f]{64}$ || "$ACTUAL" != "$EXPECTED" || "$ACTUAL" == "006324a8f51620ce538ad1adec0a12f6da1f99e54a736e71d321a4ad8e6cc770" ]]; then

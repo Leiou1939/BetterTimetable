@@ -9,6 +9,8 @@ plugins {
 // 版本号可由 CI 注入（GitHub Actions 每次构建自增），本地构建用默认值。
 val appVersionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 4
 val appVersionName = (project.findProperty("appVersionName") as String?) ?: "1.2.0"
+// Keep local compatibility builds at API 26. The rotated release uses API 28+.
+val appMinSdk = (project.findProperty("appMinSdk") as String?)?.toIntOrNull() ?: 26
 // 仓库地址（owner/repo）：CI 里自动取 github.repository，本地可 -PupdateRepo=xxx 覆盖。
 // App 内若为空，还可以在「设置 → 检查更新」里手动填写。
 val updateRepo = (project.findProperty("updateRepo") as String?) ?: ""
@@ -36,7 +38,7 @@ android {
 
     defaultConfig {
         applicationId = "com.liangyuchen.timetable"
-        minSdk = 26
+        minSdk = appMinSdk
         targetSdk = 34
         versionCode = appVersionCode
         versionName = appVersionName

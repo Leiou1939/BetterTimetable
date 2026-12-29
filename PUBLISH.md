@@ -23,7 +23,7 @@ BetterTimetable 使用 GitHub Actions 自动构建及发布 Android 安装包，
 
 ## 签名与反馈
 
-正式发行必须使用独立、保密的应用签名密钥；调试签名仅供本机测试。构建缺少正式签名时直接失败，不允许回退为调试签名。旧发行签名已不再适用于后续正式发布。保留现有版本并单独规划用户数据迁移；未经验证不得发布新签名版本。
+正式发行必须使用独立、保密的应用签名密钥；调试签名仅供本机测试。构建缺少正式签名时直接失败，不允许回退为调试签名。旧发行签名已不再适用于后续正式发布。保留原应用包名，使用 Android APK v3 签名轮换链保留符合条件的旧版用户数据。轮换后的正式更新要求 Android 9（API 28）及以上；Android 8 无法用此机制无损覆盖升级。在 Android 9–12L 和 13+ 设备完成真实覆盖安装、数据及提醒回归验证前，不提升 VERSION 或发布新签名版本。
 
 ### 配置签名
 
@@ -36,8 +36,13 @@ BetterTimetable 使用 GitHub Actions 自动构建及发布 Android 安装包，
 - `ANDROID_RELEASE_KEY_ALIAS`：正式密钥别名。
 - `ANDROID_RELEASE_KEY_PASSWORD`：正式密钥密码。
 - `ANDROID_RELEASE_CERT_SHA256`：预期签名证书 SHA-256 指纹。
+- `ANDROID_RELEASE_LINEAGE_BASE64`：由旧签名证书与新正式签名证书建立的 APK v3 轮换证明文件（不是私钥）。
 
-本地 release 构建使用同等的 Gradle properties 或环境变量：`TIMETABLE_STORE_FILE`、`TIMETABLE_STORE_PASSWORD`、`TIMETABLE_KEY_ALIAS`、`TIMETABLE_KEY_PASSWORD`、`TIMETABLE_CERT_SHA256`。禁止将这些值提交到 Git。CI 发布前必须验证 APK 签名证书与预期指纹一致；缺少任何配置时不发布。
+本地 release 构建使用同等的 Gradle properties 或环境变量：`TIMETABLE_STORE_FILE`、`TIMETABLE_STORE_PASSWORD`、`TIMETABLE_KEY_ALIAS`、`TIMETABLE_KEY_PASSWORD`、`TIMETABLE_CERT_SHA256`。禁止将这些值提交到 Git。CI 发布前必须验证 APK 签名证书与预期指纹一致，并验证轮换链的起点、终点及旧证书权限；缺少任何配置时不发布。
+
+轮换链仅为旧证书保留 installed-data 权限（允许覆盖安装后继承数据），禁止旧证书的 rollback、shared UID、signature permission 和 auth 权限。旧签名私钥不得上传到 CI；只在受控设备上生成一次轮换证明。后续正式版始终使用新私钥和同一轮换链。调试、本地签名产物均不得作为正式轮换更新分发。
+
+验收时保留 1.7.8，先录入样例课表并设置提醒，分别在 Android 9、12/12L、13 及更高版本上覆盖安装测试包；确认原数据、设置、日历提醒及应用内下载更新正常。签名轮换尚未完成前，不能将旧密钥视为安全。
 
 公开 APK 使用浏览器预填 GitHub Issue 的反馈方式，避免把 GitHub 写入令牌打包进安装包。用户可自行检查内容后完成提交。
 
