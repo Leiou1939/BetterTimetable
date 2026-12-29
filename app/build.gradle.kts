@@ -96,6 +96,8 @@ android {
     }
 
     packaging {
+        // Keep the downloadable APK lightweight, matching previous releases.
+        dex.useLegacyPackaging = true
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
 }
@@ -147,3 +149,4 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
